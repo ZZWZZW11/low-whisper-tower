@@ -17,6 +17,8 @@ import {
 import { entryPose, stageMarks } from "./map";
 import { FieldDesk, targetName } from "./FieldDesk";
 import Portrait from './Portrait';
+import { EndingFilm } from './EndingFilm';
+import { isEndingId } from './EndingArt';
 import "../echo/echo.css";
 import "./seven.css";
 
@@ -246,6 +248,7 @@ export default function Seven() {
                 {finished.ending} · 第 {day} 日收录
               </small>
               <h1>{finished.endingName}</h1>
+              {isEndingId(finished.ending) && <EndingFilm key={finished.ending} id={finished.ending}/>}
               <p>{finished.reason}</p>
               <h3>最后的镇民名册</h3>
               <p>死者：{finished.casualties.join("、") || "无"}</p>

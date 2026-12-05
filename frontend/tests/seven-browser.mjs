@@ -82,6 +82,34 @@ try {
     return response.json();
   };
   await mkdir("test-results", { recursive: true });
+  // Screen each film in isolation, including motion, the deliberately still last frame, and replay.
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await page.goto(`${base}/?endings`);
+  for (let n = 1; n <= 9; n++) {
+    const id = `E0${n}`;
+    await button(id).click();
+    const film = page.locator(`.ending-film[data-ending=${id}]`);
+    const frames = await film.locator('svg').evaluate(svg => {
+      const animations = svg.getAnimations({subtree:true});
+      const framesAt = time => {
+        animations.forEach(a => { a.pause(); a.currentTime = time; });
+        return animations.map(a => {
+          const style = getComputedStyle(a.effect.target);
+          return [style.opacity, style.transform];
+        });
+      };
+      return [framesAt(0), framesAt(1700), framesAt(3300)];
+    });
+    assert.notDeepEqual(frames[0], frames[1], `${id}: visible motion`);
+    assert.notDeepEqual(frames[0], frames[2], `${id}: distinct final frame`);
+    await button('跳至定格').click();
+    await button('重播动画').click();
+    assert.equal(await film.getAttribute('data-still'), 'false');
+  }
+  assert.deepEqual(posts, []);
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.locator('.ending-film[data-still=true]').waitFor();
+  assert.equal(await button('跳至定格').count(), 0);
   // The normal-motion pass paints over even native dialogs, then removes itself without grabbing focus.
   await page.emulateMedia({reducedMotion:'no-preference'});
   await page.addInitScript(() => {
@@ -170,6 +198,7 @@ try {
   await page.reload();
   await phase("ended");
   await page.getByRole("heading", { name: "钟停之日" }).waitFor();
+  await page.locator('.seven-sheet .ending-film[data-ending=E06][data-still=true]').waitFor();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: "test-results/seven-ending.png" });
   await button("重开七日局").click();

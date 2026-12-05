@@ -1,0 +1,45 @@
+.ending-film { margin: 6px 0 12px; }
+.ending-art { width:100%; height:auto; display:block; background:#334047; outline:2px solid #6c5946; outline-offset:-2px; image-rendering:pixelated }
+.ending-film figcaption { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:6px 0; font-size:16px }
+.ending-film figcaption button { flex:none }
+.ending-art [class^='reel-'] { animation-duration:2.6s; animation-timing-function:steps(12,end); animation-fill-mode:both }
+.ending-art .reel-page { transform-origin:106px 55px; animation-name:turn-page }
+@keyframes turn-page { 20% {transform:scaleX(1)} 58% {transform:scale(.13,1.13)} 95%,100% {transform:scaleX(-1)} }
+.reel-coin { animation-name:pay-coin }
+@keyframes pay-coin { 12% {transform:none} 54%,100% {transform:translateX(66px)} }
+.reel-note { animation-name:slide-note }
+@keyframes slide-note { 45% {transform:none} 95%,100% {transform:translate(-72px,5px)} }
+.ending-art .reel-last-light { animation:window-out .65s steps(4,end) both }
+.ending-art .reel-empty-light { animation:window-out 1.8s steps(8,end) both }
+@keyframes window-out { 24% {opacity:1} to {opacity:0} }
+.reel-ballot { animation-name:cast-paper }
+@keyframes cast-paper { 50%,100% {transform:translateY(38px)} }
+.reel-stamp { animation-name:seal-paper }
+@keyframes seal-paper { 48% {transform:none} 65%,74% {transform:translateY(9px)} to {transform:translateY(-6px)} }
+.reel-seal { animation-name:show-seal }
+@keyframes show-seal { 0%,62% {opacity:0} 65%,100% {opacity:1} }
+.ending-art .reel-step { animation:bootprint .45s steps(3,end) both }
+@keyframes bootprint { from {opacity:0} to {opacity:1} }
+.reel-gate { transform-origin:54px 60px; animation-name:gate-close }
+@keyframes gate-close { 0%,58% {transform:scaleX(.1)} to {transform:scaleX(1)} }
+.reel-calendar { transform-origin:68px 50px; animation-name:calendar-fall }
+@keyframes calendar-fall { 20% {transform:none} 56% {transform:translate(6px,8px) rotate(15deg)} to {transform:translate(-12px,38px) rotate(-14deg)} }
+.reel-swing { animation-name:bell-swing }
+@keyframes bell-swing { 15%,50% {transform:rotate(-22deg)} 32%,68% {transform:rotate(20deg)} to {transform:rotate(-4deg)} }
+.ending-art .reel-whisper { animation:whisper-out 2.4s steps(12,end) both }
+@keyframes whisper-out { from {opacity:0} 28% {opacity:1} to {transform:translate(35px,-14px);opacity:.2} }
+.reel-flame { transform-box:fill-box; transform-origin:center bottom; animation-name:flame-out }
+@keyframes flame-out { 24% {transform:scale(1.1,.9)} 65% {transform:scale(.4,.35)} 88%,100% {transform:scale(0)} }
+.reel-smoke { animation-name:smoke-rise }
+@keyframes smoke-rise { 0%,50% {opacity:0} 76% {opacity:.8} to {opacity:.35;transform:translate(2px,-10px)} }
+.reel-wind { animation-name:street-wind }
+@keyframes street-wind { from {transform:translateX(-40px)} to {transform:translateX(215px)} }
+.reel-leaf { animation-name:leaf-flight }
+@keyframes leaf-flight { from {transform:translate(7px,86px)} 43% {transform:translate(73px,69px) rotate(-18deg)} 75% {transform:translate(144px,80px) rotate(15deg)} to {transform:translate(209px,84px)} }
+.ending-film[data-still=true] .ending-art [class^='reel-'] { animation-delay:-5s!important; animation-play-state:paused }
+.seven.ending-review { overflow:auto; padding:clamp(12px,3vw,32px); box-sizing:border-box; background:#2f3d42 }
+.ending-review article { max-width:760px; margin:auto; border:16px solid transparent; border-image:var(--paper); padding:8px }
+.ending-review h1,.ending-review h2 { margin:.2em 0; font-weight:normal }
+.ending-review small { color:#695640 }
+.ending-review nav { display:flex; flex-wrap:wrap; gap:2px; margin:12px 0 }
+.ending-review button[aria-pressed=true] { color:#ffdc83; text-decoration:underline }

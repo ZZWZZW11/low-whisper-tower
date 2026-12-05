@@ -141,5 +141,7 @@ function App() {
   );
 }
 const Seven = lazy(() => import('../seven/Seven'));
-createRoot(document.getElementById("root")!).render(<><PageMistHost />{new URLSearchParams(location.search).has('seven')
-  ? <Suspense fallback={<p>正在入镇…</p>}><Seven /></Suspense> : <App />}</>);
+const EndingReview = lazy(() => import('../seven/EndingReview'));
+const params = new URLSearchParams(location.search);
+const page = params.has('endings') ? <EndingReview/> : params.has('seven') ? <Seven/> : <App/>;
+createRoot(document.getElementById('root')!).render(<><PageMistHost/><Suspense fallback={<p>正在入镇…</p>}>{page}</Suspense></>);
