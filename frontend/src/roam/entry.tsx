@@ -111,6 +111,7 @@ function App() {
             onStart={() => { setPass(''); location.assign('?seven#enter-town'); }}
             onRoam={roam}
             onEndings={() => location.assign('?endings')}
+            onIntro={() => location.assign('?seven#intro')}
             onHelp={() => setHelpOpen(true)}
           />
           <LightDial
