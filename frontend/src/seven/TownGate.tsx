@@ -48,7 +48,12 @@ export default function TownGate() {
     try {
       const response = await fetch('/seven-api/agent/key', { method:'POST', headers:{'Content-Type':'application/json'},
         body:JSON.stringify({key:key.trim()}), signal:AbortSignal.timeout(90000) });
-      if (!response.ok) throw new Error();
+      if (!response.ok) {
+        report(response.status === 404
+          ? '未找到密钥验证接口（HTTP 404）。请检查前端代理配置并重启前端服务。'
+          : `密钥验证接口返回 HTTP ${response.status}，请检查七日局服务。`);
+        return;
+      }
       const data = await response.json();
       if (data.ok && data.session) { issue(data); edit(''); reveal(false); }
       else report(data.msg || '验证未通过，请检查密钥后重试。');
