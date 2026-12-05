@@ -8,7 +8,7 @@ import {
 } from "react";
 import { createRoot } from "react-dom/client";
 import MenuSign from "../MenuSign";
-import { ScreenMist, useScreenTrip } from "../ui/ScreenMist";
+import { PageMistHost, ScreenMist, usePageArrival, useScreenTrip } from "../ui/ScreenMist";
 import { FREE_SLOT, KEY, fresh, names, readSave, type Save } from "./world";
 import { animateTitle, titleArt } from "./paint";
 import { LIGHT_KEY, readDaypart, type Daypart } from "./daylight";
@@ -61,6 +61,7 @@ function App() {
     busyRef = useRef(false),
     status = useRef(resume);
   const { playing, trip, begin, ready, reduced } = useScreenTrip();
+  usePageArrival(playing ? null : panel ?? 'title', !!trip);
   const part = preview ?? "morning";
   const [weather] = useState(() => new WeatherClock());
   const [clock] = useState(() => new RoamClock(part, !document.hidden));
@@ -327,5 +328,5 @@ function App() {
   );
 }
 const Seven = lazy(() => import('../seven/Seven'));
-createRoot(document.getElementById("root")!).render(new URLSearchParams(location.search).has('seven')
-  ? <Suspense fallback={<p>正在入镇…</p>}><Seven /></Suspense> : <App />);
+createRoot(document.getElementById("root")!).render(<><PageMistHost />{new URLSearchParams(location.search).has('seven')
+  ? <Suspense fallback={<p>正在入镇…</p>}><Seven /></Suspense> : <App />}</>);

@@ -3,6 +3,7 @@ import WalkStage from "../roam/WalkStage";
 import { WeatherClock } from "../roam/weather";
 import { maps, portal } from "../roam/world";
 import { useReducedMotion } from "../ui/useReducedMotion";
+import { usePageArrival } from '../ui/ScreenMist';
 import {
   people,
   playerMessage,
@@ -36,6 +37,8 @@ export default function Seven() {
   } | null>(null);
   const [weather] = useState(() => new WeatherClock()),
     reduced = useReducedMotion();
+  const page = v && [v.time.day, v.time.slot, v.phase, v.player.location, desk, ask?.op].join('/');
+  usePageArrival(offline ? 'offline' : page, busy);
   useEffect(() => weather.connect(), [weather]);
   async function refresh() {
     if (gate.current) return;

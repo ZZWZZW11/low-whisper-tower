@@ -1,6 +1,51 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { useReducedMotion } from "./useReducedMotion";
 type Trip = { game: boolean; phase: "cover" | "wait" | "reveal" };
+const pageArrival = new EventTarget();
+
+// A page is identified by navigation state, never by the changing contents of a form or receipt.
+export function usePageArrival(page: string | null, suppressed = false) {
+  const previous = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    const changed = previous.current !== page;
+    previous.current = page;
+    if (page !== null && changed && !suppressed) pageArrival.dispatchEvent(new Event('enter'));
+  }, [page, suppressed]);
+}
+
+export function PageMistHost() {
+  const reduced = useReducedMotion();
+  const [pass, setPass] = useState(0);
+  useLayoutEffect(() => {
+    if (reduced) { setPass(0); return; }
+    let frame = 0;
+    const enter = () => {
+      cancelAnimationFrame(frame);
+      // Coalesce nested page changes; the destination's native dialog has opened by this frame.
+      frame = requestAnimationFrame(() => {
+        if (!document.hidden && !document.querySelector('.screen-mist:not([data-phase="pass"])'))
+          setPass(n => n + 1);
+      });
+    };
+    const visibility = () => { if (!document.hidden) enter(); };
+    pageArrival.addEventListener('enter', enter);
+    document.addEventListener('visibilitychange', visibility);
+    return () => {
+      cancelAnimationFrame(frame);
+      pageArrival.removeEventListener('enter', enter);
+      document.removeEventListener('visibilitychange', visibility);
+    };
+  }, [reduced]);
+  const layer = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (pass) layer.current?.showPopover?.();
+  }, [pass]);
+  if (!pass || reduced) return null;
+  return <div key={pass} ref={layer} popover="manual" className="page-mist-layer" aria-hidden="true"
+    onAnimationEnd={() => setPass(0)}>
+    <ScreenMist trip={{game:true, phase:'pass'}} />
+  </div>;
+}
 // The middle frame stays fully covered until the destination has painted.
 export function useScreenTrip() {
   const reduced = useReducedMotion();
@@ -58,7 +103,7 @@ export function useScreenTrip() {
     reduced,
   };
 }
-export function ScreenMist({ trip }: { trip: Trip }) {
+export function ScreenMist({ trip }: { trip: {game:boolean; phase:Trip['phase'] | 'pass'} }) {
   // Both edges have terraces, so a thinner, darker layer leads in either direction.
   const terraces = [
     0, 1, 1, 3, 5, 4, 4, 2, 0, -2, -2, 0, 1, 3, 4, 4, 2, 1, 0, 0, 2, 3, 5, 4, 3,
@@ -91,6 +136,7 @@ export function ScreenMist({ trip }: { trip: Trip }) {
           <path d={edge} fill="#91a995" transform="translate(1)" />
           <path d={edge} fill="#afbfaa" transform="translate(-1)" />
           <path d={edge} fill="#cbd6bd" transform="scale(.973 1)" />
+          <path fill="currentColor" opacity=".18" d="M8 26h3v-2h6v-2h9v2h5v2h6v1H8zM58 59h7v-2h5v-3h9v2h7v3h5v1H58zM-4 83h8v-3h9v-2h5v3h7v2h3v1H-4z" />
         </g>
       </svg>
     </div>

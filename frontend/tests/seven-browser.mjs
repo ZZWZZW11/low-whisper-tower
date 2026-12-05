@@ -82,9 +82,33 @@ try {
     return response.json();
   };
   await mkdir("test-results", { recursive: true });
+  // The normal-motion pass paints over even native dialogs, then removes itself without grabbing focus.
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await page.addInitScript(() => {
+    window.mistPasses = 0;
+    document.addEventListener('animationstart', e => {
+      if (e.animationName === 'mist-pass') window.mistPasses++;
+    });
+  });
   await page.goto(base);
+  await page.waitForFunction(() => window.mistPasses === 1);
+  await page.getByRole('button', {name:/操作说明/}).click();
+  await page.waitForFunction(() => window.mistPasses === 2);
+  await page.locator('dialog[open]').getByRole('button',{name:'返回木牌'}).click();
   await button("进入七日局").click();
   await phase("choose_location");
+  await page.waitForFunction(() => window.mistPasses === 1);
+  await button('手记').click();
+  await page.waitForFunction(() => window.mistPasses === 2);
+  await button('木牌').click();
+  await page.waitForFunction(() => window.mistPasses === 3);
+  await button('合上').click();
+  await page.waitForFunction(() => window.mistPasses === 4);
+  await page.locator('.page-mist-layer').waitFor({state:'detached'});
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await button('手记').click();
+  await button('合上').click();
+  assert.equal(await page.evaluate(() => window.mistPasses), 4);
   await page.locator(".walk-surface[data-ready=true]").waitFor();
   await page.keyboard.press("e");
   await button("本段留在钟楼广场").click();
