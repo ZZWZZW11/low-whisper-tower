@@ -1,0 +1,25 @@
+{
+  "name": "low-whisper-tower-roam",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc --noEmit && vite build",
+    "test": "node --test tests/roam.test.mjs tests/ambient.test.mjs",
+    "test:roam": "node tests/roam.mjs",
+    "test:ambience": "node tests/ambience.mjs"
+  },
+  "dependencies": {
+    "phaser": "4.0.0",
+    "react": "19.2.1",
+    "react-dom": "19.2.1"
+  },
+  "devDependencies": {
+    "@types/react": "19.2.7",
+    "@types/react-dom": "19.2.3",
+    "playwright": "1.57.0",
+    "typescript": "5.9.3",
+    "vite": "7.3.0"
+  }
+}
