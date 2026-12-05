@@ -43,3 +43,12 @@
 .ending-review small { color:#695640 }
 .ending-review nav { display:flex; flex-wrap:wrap; gap:2px; margin:12px 0 }
 .ending-review button[aria-pressed=true] { color:#ffdc83; text-decoration:underline }
+.ending-review header,.ending-review footer { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px }
+.ending-review .reel-tally { border:8px solid transparent; border-image:var(--plate); padding:0 5px; color:#ffdc98; white-space:nowrap }
+.ending-review nav {display:grid; grid-template-columns:repeat(9,minmax(0,1fr)); gap:3px}
+.ending-review nav button {padding:1px 0}.ending-review nav button span {display:block;font-size:13px}
+.ending-review .sealed-reel {border:12px solid transparent;border-image:var(--frame);background:#26323a;background-clip:padding-box;color:#f3deb4;text-align:center;padding:12px 6px 18px}
+.ending-review .sealed-reel svg {display:block;margin:auto;width:min(240px,80%);image-rendering:pixelated}
+.ending-review .sealed-reel p {margin:.4em 0 0;color:#d4c5a8;font-size:16px}
+.ending-review footer {margin-top:12px}
+@media(max-width:620px){.ending-review nav {grid-template-columns:repeat(3,1fr)}.ending-review nav button span {display:inline;margin-left:4px}}

@@ -6,6 +6,7 @@ type SignProps = {
   onStart: () => void;
   onHelp: () => void;
   onRoam?: () => void;
+  onEndings?: () => void;
   title: string;
   sub: [string, string];
   action: string;
@@ -19,6 +20,7 @@ export default function MenuSign({
   onStart,
   onHelp,
   onRoam,
+  onEndings,
   title,
   sub,
   action,
@@ -90,6 +92,7 @@ export default function MenuSign({
             {action}
           </button>
           {onRoam && <button onClick={onRoam}>自由漫游</button>}
+          {onEndings && <button onClick={onEndings}>结局放映室</button>}
           <button onClick={onHelp}>操作说明</button>
         </nav>
       </div>

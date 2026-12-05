@@ -75,12 +75,13 @@ try {
   browser = await chromium.launch({
     channel: process.env.BROWSER_CHANNEL || "msedge",
   });
-  const page = await browser.newPage({
+  const playerContext = await browser.newContext({
     viewport: { width: 1280, height: 720 },
     reducedMotion: "reduce",
   });
   const errors = [],
     posts = [];
+  const page = await playerContext.newPage();
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("request", (req) => {
     if (req.method() === "POST" && !req.url().endsWith('/agent/key')) posts.push(new URL(req.url()).pathname);
@@ -105,10 +106,17 @@ try {
   await mkdir("test-results", { recursive: true });
   // Screen each film in isolation, including motion, the deliberately still last frame, and replay.
   await page.emulateMedia({reducedMotion:'no-preference'});
-  await page.goto(`${base}/?endings`);
+  await page.goto(`${base}/?endings=E07`);
+  await page.getByRole('heading',{name:'片匣 E07 · 未解锁'}).waitFor();
+  assert.equal(await page.locator('.ending-film').count(),0);
+  assert.equal(await page.getByText('新的低语者',{exact:false}).count(),0);
+  assert.equal(await button('连播已解锁结局').count(),0);
+  // Fixture for reviewing all nine films; never seed a player's browser or ship a preview bypass.
+  await page.evaluate(()=>{ for(let n=1;n<=9;n++) localStorage.setItem(`whisperclock.seven.ending.v1.E0${n}`,'1'); });
+  await page.reload();
   for (let n = 1; n <= 9; n++) {
     const id = `E0${n}`;
-    await button(id).click();
+    await button(`${id} 已解锁`).click();
     const film = page.locator(`.ending-film[data-ending=${id}]`);
     const frames = await film.locator('svg').evaluate(svg => {
       const animations = svg.getAnimations({subtree:true});
@@ -131,6 +139,7 @@ try {
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.locator('.ending-film[data-still=true]').waitFor();
   assert.equal(await button('跳至定格').count(), 0);
+  await page.evaluate(()=>{for(let n=1;n<=9;n++)localStorage.removeItem(`whisperclock.seven.ending.v1.E0${n}`);});
   // Count actual animation starts, including the free-roam cover, in normal motion.
   await page.emulateMedia({reducedMotion:'no-preference'});
   await page.addInitScript(() => {
@@ -154,7 +163,13 @@ try {
     assert.deepEqual(counts,[passes,covers]);
   };
   await checkMist(0);
-  assert.deepEqual(await page.getByRole('navigation', {name:'主菜单'}).getByRole('button').allTextContents(), ['进入七日局', '自由漫游', '操作说明']);
+  assert.deepEqual(await page.getByRole('navigation', {name:'主菜单'}).getByRole('button').allTextContents(), ['进入七日局', '自由漫游', '结局放映室', '操作说明']);
+  await button('结局放映室').click();
+  await page.getByText('已入藏 0 / 9').waitFor();
+  await button('E09 未解锁').click();
+  await page.getByRole('heading',{name:'片匣 E09 · 未解锁'}).waitFor();
+  await checkMist(0);
+  await button('返回主菜单').click();
   await page.getByRole('button', {name:/操作说明/}).click();
   await checkMist(0);
   await page.locator('dialog[open]').getByRole('button',{name:'返回木牌'}).click();
@@ -301,6 +316,13 @@ try {
     slotName: "上午",
   });
   // Second seed-1 route: find the inscribed jug, repeat the accusation with that evidence.
+  const archive = await page.context().newPage();
+  await archive.goto(`${base}/?endings`);
+  await archive.getByText('已入藏 1 / 9').waitFor();
+  await archive.locator('.ending-film[data-ending=E06]').waitFor();
+  await archive.getByRole('button',{name:'E07 未解锁'}).click();
+  assert.equal(await archive.locator('.ending-film').count(),0);
+  await archive.close();
   await api("new", { seed: 1 });
   for (let i = 0; i < 6; i++) {
     await api("choose", { loc: i % 3 === 0 ? "L3" : "L1" });

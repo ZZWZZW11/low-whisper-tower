@@ -1,4 +1,5 @@
 import { passHeaders, setPass } from './session.ts';
+import { collectEnding } from './endingShelf.ts';
 export type Loc = "L1" | "L2" | "L3" | "L4" | "L5" | "L6";
 export const people = {
   N01: "沈砚庭",
@@ -118,6 +119,7 @@ function checkView(raw: View): View {
     !Array.isArray(raw.announcements)
   )
     throw new Error("无法读取这一局的状态。");
+  if (raw.phase === 'ended' && raw.result?.ending) collectEnding(raw.result.ending);
   return raw;
 }
 async function request(path: string, init?: RequestInit) {

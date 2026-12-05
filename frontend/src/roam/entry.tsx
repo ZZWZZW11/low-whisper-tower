@@ -110,6 +110,7 @@ function App() {
             action="进入七日局"
             onStart={() => { setPass(''); location.assign('?seven#enter-town'); }}
             onRoam={roam}
+            onEndings={() => location.assign('?endings')}
             onHelp={() => setHelpOpen(true)}
           />
           <LightDial
