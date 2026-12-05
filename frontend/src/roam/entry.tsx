@@ -8,6 +8,7 @@ import {
 } from "react";
 import { createRoot } from "react-dom/client";
 import MenuSign from "../MenuSign";
+import { setPass } from '../seven/session';
 import { PageMistHost, ScreenMist, usePageArrival, useScreenTrip } from "../ui/ScreenMist";
 import { FREE_SLOT, fresh, readSave, type Save } from "./world";
 import { animateTitle, titleArt } from "./paint";
@@ -108,7 +109,7 @@ function App() {
             paint={paint}
             animate={animate}
             action="进入七日局"
-            onStart={() => { location.search = '?seven'; }}
+            onStart={() => { setPass(''); location.search = '?seven'; }}
             onRoam={roam}
             onHelp={() => setHelpOpen(true)}
           />
@@ -140,7 +141,7 @@ function App() {
     </div>
   );
 }
-const Seven = lazy(() => import('../seven/Seven'));
+const Seven = lazy(() => import('../seven/TownGate'));
 const EndingReview = lazy(() => import('../seven/EndingReview'));
 const params = new URLSearchParams(location.search);
 const page = params.has('endings') ? <EndingReview/> : params.has('seven') ? <Seven/> : <App/>;

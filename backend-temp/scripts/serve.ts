@@ -1,6 +1,7 @@
 // HTTP 服务：玩家端只拿可见视图。零依赖，用 node:http。轮询即可，WebSocket 以后再接。
 // 用法：node scripts/serve.ts [端口] [种子]
 import { createServer } from "node:http";
+import { randomBytes } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -14,17 +15,9 @@ import { pingModel } from "../agent/real.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const port = Number(process.argv[2] ?? 8787);
-/**
- * 模型状态。pending：页面还没决定，先用保底 agent 起一局，页面会弹出输入密钥的窗口；
- * real：页面输入过密钥（或启动时带 --real 且本机已配置密钥），NPC 走真实模型；fake：页面选了不用模型。
- * 密钥只放在这个变量里（内存），不写盘、不进录像、不出现在任何接口返回里。
- */
-const agent: { mode: "pending" | "real" | "fake"; key?: string } = { mode: "pending" };
-if (process.argv.includes("--real")) {
-  const st = inspectConfig(root);
-  if (st.filled && st.hasKey) agent.mode = "real";
-  else console.log("--real 需要 agent/config.json 填好 baseUrl 和 model，并设置密钥环境变量；现在不满足，改为在页面里输入密钥");
-}
+// 本机共享单局，验证成功后签发新的通行证；世界进度与模型凭据独立。
+let session = '';
+const agent: { mode: "pending" | "real"; key?: string } = { mode: "pending" };
 let seed = Number(process.argv[3] && !process.argv[3].startsWith("--") ? process.argv[3] : Date.now() % 100000);
 const startGame = (s: number): Promise<Game> => Game.start({ root, seed: s, fakeAgent: agent.mode !== "real", ...(agent.key ? { apiKey: agent.key } : {}) });
 let game = await startGame(seed);
@@ -86,21 +79,24 @@ createServer(async (req, res) => {
   try {
     const url = new URL(req.url ?? "/", "http://x");
     if (req.method === "GET" && url.pathname === "/") return send(res, 200, readFileSync(join(root, "web", "index.html"), "utf8"), "text/html");
+    const verified = !!session && req.headers.authorization === `Bearer ${session}`;
+    if (req.method === 'GET' && url.pathname === '/api/agent') {
+      const cfg = readAgentConfig(root);
+      let provider = '';
+      try { provider = new URL(cfg?.baseUrl ?? '').origin; } catch { /* incomplete configuration */ }
+      return send(res, 200, { ...(verified ? agentStatus() : { mode: 'pending' }), verified, configFilled: inspectConfig(root).filled && !!provider, provider, model: cfg?.model });
+    }
+    if (!verified && !(req.method === 'POST' && url.pathname === '/api/agent/key'))
+      return send(res, 401, { error: '请先验证模型 API Key' });
     if (req.method === "GET" && url.pathname === "/api/view") return send(res, 200, playerView(game));
     // 开发回放视图：只在本机，给团队核对因果。玩家端不要用。
     if (req.method === "GET" && url.pathname === "/dev/replay") {
       const w = game.w;
       return send(res, 200, { seed, result: w.result, suspicion: w.suspicion, trust: w.trust, psyche: Object.fromEntries(Object.entries(w.npcs).map(([k, n]) => [k, n.psyche])), plan: w.npcPlan, contradictions: w.contradictions, dangerLog: w.dangerLog, adopted: w.adopted.slice(-40), events: w.events.slice(-60), agent: game.rt.stats, mode: game.rt.mode });
     }
-    if (req.method === "GET" && url.pathname === "/api/agent") return send(res, 200, agentStatus());
-    // 页面输入密钥：先发一句无关的测试请求确认能用，通过后用它重新开局。密钥不进录像，不进幂等表，不回显。
+    // 校准成功只替换模型配置和本机通行证；不重开、不进录像或幂等表。
     if (req.method === "POST" && url.pathname === "/api/agent/key") {
       const b = await readBody(req);
-      if (b["skip"] === true) {
-        agent.mode = "fake"; delete agent.key;
-        game = await startGame(seed); done.clear(); startRecording();
-        return send(res, 200, { ok: true, msg: "不用模型，NPC 说保底台词", agent: agentStatus(), view: playerView(game) });
-      }
       const key = typeof b["key"] === "string" ? (b["key"] as string).trim() : "";
       if (!key) return send(res, 200, { ok: false, msg: "请输入密钥" });
       const cfg = readAgentConfig(root);
@@ -108,8 +104,10 @@ createServer(async (req, res) => {
       cfg.apiKey = key; cfg.apiKeyEnv = "";
       try { await pingModel(cfg); } catch (e) { return send(res, 200, { ok: false, msg: `连接失败：${e instanceof Error ? e.message : String(e)}` }); }
       agent.mode = "real"; agent.key = key;
-      game = await startGame(seed); done.clear(); startRecording();
-      return send(res, 200, { ok: true, msg: "已连接，NPC 现在走真实模型", agent: agentStatus(), view: playerView(game) });
+      game.rt.cfg = cfg;
+      game.rt.mode = 'real';
+      session = randomBytes(32).toString('base64url');
+      return send(res, 200, { ok: true, session, agent: agentStatus(), time: playerView(game).time, started: game.w.day !== 1 || game.w.slot !== 'morning' || game.w.phase !== 'choose_location' });
     }
     if (req.method === "POST" && url.pathname.startsWith("/api/")) {
       const b = await readBody(req);

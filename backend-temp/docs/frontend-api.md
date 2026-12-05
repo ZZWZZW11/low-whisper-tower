@@ -4,6 +4,8 @@
 
 ## 通信
 
+正式七日局入口先读 `GET /api/agent`。未验证时只返回模型配置状态与服务标识。将玩家输入的 `key` 通过 `POST /api/agent/key` 测试；成功返回 `{ok, session, time, started, agent}`，失败返回 `{ok:false,msg}`。验证不重开，不写入行动录像。读取 `view`、提交行动均须带 `Authorization: Bearer <session>`；401 时回到密钥页。模型密钥不得充当通行证。开发回放同样要求验证，正式玩家端不请求它。
+
 demo 用 HTTP，POST 到 `/api/<操作>`，请求体 JSON。正式版要换 WebSocket，操作名和字段不变。
 
 - 每次请求带 `rid`（唯一字符串）。重复的 `rid` 只执行一次，返回上次结果，响应里带 `replay: true`。

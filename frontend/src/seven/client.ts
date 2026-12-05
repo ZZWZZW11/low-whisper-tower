@@ -1,3 +1,4 @@
+import { passHeaders, setPass } from './session.ts';
 export type Loc = "L1" | "L2" | "L3" | "L4" | "L5" | "L6";
 export const people = {
   N01: "沈砚庭",
@@ -124,7 +125,9 @@ async function request(path: string, init?: RequestInit) {
     cache: "no-store",
     signal: AbortSignal.timeout(90000),
     ...init,
+    headers: { ...init?.headers, ...passHeaders() },
   });
+  if (response.status === 401) { setPass(''); window.dispatchEvent(new Event('seven-pass-expired')); }
   if (!response.ok) throw new Error("暂时连不上钟楼。");
   return response.json();
 }

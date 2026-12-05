@@ -53,10 +53,15 @@ export async function pingModel(cfg: AgentConfig): Promise<void> {
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
       body: JSON.stringify({ model: cfg.model, messages: [{ role: "user", content: "ping" }] }),
+      redirect: 'error',
       signal: AbortSignal.timeout(Math.max(cfg.timeoutMs, 20000)),
     });
-    if (!res.ok) throw new Error(`模型接口返回 ${res.status}：${(await res.text()).slice(0, 200)}`);
+    if (!res.ok) throw new Error(`模型接口返回 ${res.status}，请检查密钥、模型权限或服务状态`);
+    const data = await res.json().catch(() => null);
+    const reply = data?.choices?.[0]?.message?.content;
+    if (typeof reply !== 'string' || !reply.trim()) throw new Error('服务没有返回模型回复，请核对服务地址和模型名');
   } catch (e) {
+    if (e instanceof Error && (e.name === 'TimeoutError' || e.name === 'AbortError')) throw new Error('模型服务未及时响应，请重试');
     throw new Error(redact(e instanceof Error ? e.message : String(e), key));
   }
 }

@@ -1,7 +1,10 @@
 // Always owns a fresh backend and proxy. Never reset a player's running game.
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdir } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createServer } from 'node:http';
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
@@ -37,12 +40,27 @@ async function launch(script, args, cwd, ready, env = {}) {
   });
 }
 let browser;
+const sandbox = await mkdtemp(join(tmpdir(), 'seven-calibration-'));
+const testKey = crypto.randomUUID();
+const model = createServer((req,res) => {
+  req.resume();
+  if(req.headers.authorization !== `Bearer ${testKey}`){res.writeHead(401);res.end();return;}
+  // A valid chat envelope for the ping; ordinary game calls exercise the rule-layer fallback.
+  res.writeHead(200,{'content-type':'application/json'});
+  res.end(JSON.stringify({choices:[{message:{content:'pong'}}]}));
+});
 try {
   const frontend = fileURLToPath(new URL("../", import.meta.url));
+  await new Promise(resolve=>model.listen(0,'127.0.0.1',resolve));
+  for(const dir of ['scripts','data','src','agent','web']) {
+    await cp(new URL(`../../backend-temp/${dir}/`,import.meta.url),join(sandbox,dir),{recursive:true,filter:path=>!path.endsWith('config.json')});
+  }
+  await writeFile(join(sandbox,'package.json'),'{"type":"module"}');
+  await writeFile(join(sandbox,'agent','config.json'),JSON.stringify({baseUrl:`http://127.0.0.1:${model.address().port}/v1`,model:'local-fixture',timeoutMs:2000,maxRetries:0}));
   await launch(
     "scripts/serve.ts",
     ["18787", "1"],
-    fileURLToPath(new URL("../../backend-temp/", import.meta.url)),
+    sandbox,
     /127\.0\.0\.1:18787/,
   );
   await launch(
@@ -64,17 +82,19 @@ try {
     posts = [];
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("request", (req) => {
-    if (req.method() === "POST") posts.push(new URL(req.url()).pathname);
+    if (req.method() === "POST" && !req.url().endsWith('/agent/key')) posts.push(new URL(req.url()).pathname);
   });
   const button = (name) => page.getByRole("button", { name, exact: true });
   const phase = (p) => page.locator(`.seven[data-phase="${p}"]`).waitFor();
   const api = async (op, fields = {}) => {
+    const authorization = 'Bearer '+await page.evaluate(()=>sessionStorage.getItem('whisperclock.seven.pass'));
     const response = await fetch(
       `${base}/seven-api/${op}`,
       op === "view"
-        ? {}
+        ? {headers:{authorization}}
         : {
             method: "POST",
+            headers:{authorization},
             body: JSON.stringify({ ...fields, rid: crypto.randomUUID() }),
           },
     );
@@ -128,6 +148,26 @@ try {
   await page.waitForFunction(() => window.mistPasses === 2);
   await page.locator('dialog[open]').getByRole('button',{name:'返回木牌'}).click();
   await button("进入七日局").click();
+  assert.equal((await fetch(`${base}/seven-api/view`)).status,401);
+  assert.equal((await fetch(`${base}/seven-api/new`,{method:'POST'})).status,401);
+  const keyInput=page.getByLabel('模型 API Key',{exact:true});
+  await button('测试连接').waitFor();
+  assert.ok(await button('测试连接').isDisabled());
+  await page.screenshot({path:'test-results/seven-calibration.png'});
+  await keyInput.fill('invalid-fixture');
+  await button('测试连接').click();
+  await page.getByRole('status').filter({hasText:'401'}).waitFor();
+  assert.equal(await button('开始七日局').count(),0);
+  await page.route('**/seven-api/agent/key', route=>route.abort('timedout'));
+  await button('测试连接').click();
+  await page.getByRole('status').filter({hasText:'没有收到模型回执'}).waitFor();
+  assert.equal(await button('开始七日局').count(),0);
+  await page.unroute('**/seven-api/agent/key');
+  await keyInput.fill(testKey);
+  await button('测试连接').click();
+  await button('开始七日局').waitFor();
+  await page.evaluate(()=>window.mistPasses=0);
+  await button('开始七日局').click();
   await phase("choose_location");
   await page.waitForFunction(() => window.mistPasses === 1);
   await button('手记').click();
@@ -162,8 +202,25 @@ try {
     document.querySelector(".seven-counts")?.textContent.includes("行动 2"),
   );
   assert.equal((await api("view")).player.ap, 2);
+  const beforeCalibration=await api('view');
+  const second=await browser.newPage({viewport:{width:390,height:844},reducedMotion:'reduce'});
+  await second.goto(`${base}/?seven`);
+  await second.getByRole('button',{name:'测试连接'}).waitFor();
+  assert.equal(await second.locator('.seven[data-phase]').count(),0);
+  await second.screenshot({path:'test-results/seven-calibration-mobile.png'});
+  await second.close();
+  // Enter from the title again in this same tab. A failed test and a successful one both preserve the old world.
+  await page.goto(base);
+  await button('进入七日局').click();
+  await keyInput.fill('invalid-fixture');
+  await button('测试连接').click();
+  await page.getByRole('status').filter({hasText:'401'}).waitFor();
+  await keyInput.fill(testKey);
+  await button('测试连接').click();
+  await button('继续第 1 天 · 上午').click();
+  await phase('act');
+  assert.deepEqual(await api('view'),beforeCalibration);
   await page.screenshot({ path: "test-results/seven-observe.png" });
-  await button("合上").click();
   await button("敲钟").click();
   await button("确认").click();
   await phase("choose_location");
@@ -288,6 +345,7 @@ try {
     `通过：木牌、E 选址、步行查公告、扣点、刷新、断线恢复、搜簿、21段 HTTP、终局页与重开；空跑待投票 ${votes} 次；酒壶路线 D2 晚待投票、刷新、浏览器投反对、裁决后 D3 早。`,
   );
 } finally {
+  model.close();
   await browser?.close();
   await Promise.all(
     children.map(async (child) => {
@@ -298,4 +356,5 @@ try {
       }
     }),
   );
+  await rm(sandbox,{recursive:true,force:true});
 }

@@ -30,7 +30,6 @@ select{background:#12141a;color:#ddd;border:1px solid #46557a;padding:2px}
  <input type="password" id="keyin" placeholder="API Key" autocomplete="off">
  <div id="keymsg" style="min-height:20px;font-size:13px"></div>
  <button onclick="submitKey()" id="keyok">连接并开始</button>
- <button onclick="skipKey()">不用模型（NPC 说保底台词）</button>
 </div></div>
 <div id="top"></div>
 <main>
@@ -62,7 +61,8 @@ function agentLabel(){
  if(AG.mode==='real') return `NPC：<b style="color:#7fd6a0">真实模型</b> <small>调用 ${s.calls} · 采纳 ${s.ok} · 保底 ${s.fallback}${s.invalid?` · 被校验拒绝 ${s.invalid}`:''}</small>`;
  return `NPC：<b style="color:#e0b36b">${AG.mode==='fake'?'保底台词':'未接入'}</b> <button onclick="showKey()">接入模型</button>`;
 }
-async function loadAgent(){ try{ AG=await (await fetch('/api/agent')).json(); }catch(e){} if(AG.mode==='pending') showKey(); }
+function passHeaders(){return {authorization:'Bearer '+(sessionStorage.getItem('seven-dev-pass')||'')};}
+async function loadAgent(){ try{ AG=await (await fetch('/api/agent',{headers:passHeaders()})).json(); }catch(e){} if(!AG.verified) showKey(); else await load(); }
 function showKey(){ $('keybox').style.display='flex'; $('keymsg').textContent=''; $('keyin').focus(); }
 async function postKey(body){
  const r=await fetch('/api/agent/key',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
@@ -73,13 +73,12 @@ async function submitKey(){
  $('keyok').disabled=true; $('keymsg').textContent='正在连接…';
  try{
   const j=await postKey({key:k});
-  if(j.ok){ $('keyin').value=''; AG=j.agent; V=j.view; talks=[]; logs=[]; $('keybox').style.display='none'; render(); }
+  if(j.ok){ $('keyin').value=''; sessionStorage.setItem('seven-dev-pass',j.session); AG=j.agent; $('keybox').style.display='none'; await load(); }
   else $('keymsg').innerHTML=`<span class="no">${esc(j.msg||'失败')}</span>`;
  }catch(e){ $('keymsg').innerHTML=`<span class="no">${esc(e.message)}</span>`; }
  $('keyok').disabled=false;
 }
-async function skipKey(){ const j=await postKey({skip:true}); AG=j.agent; V=j.view; talks=[]; logs=[]; $('keybox').style.display='none'; render(); }
-async function refreshAgent(){ try{ AG=await (await fetch('/api/agent')).json(); }catch(e){} }
+async function refreshAgent(){ try{ AG=await (await fetch('/api/agent',{headers:passHeaders()})).json(); }catch(e){} }
 function renderTalk(){
  $('talk').innerHTML=talks.length?'<h3>最近的对话（标签是他这一句的状态）</h3>'+talks.slice().reverse().map(t=>`<div class="line"><b>${esc(t.npc)}</b><b class="tag ${TAGCLS[t.tag]||'t-unk'}">${esc(t.tag)}</b>${srcMark(t.source,t.reason)}「${esc(t.say)}」${t.notes.length?'<br><small>→ '+t.notes.map(esc).join('；')+'</small>':''}</div>`).join(''):'';
 }
@@ -87,7 +86,8 @@ async function api(op,body={}){
   if(busy) return;
   busy=true;
   try{
-    const r=await fetch('/api/'+op,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({...body,rid:'r'+(++rid)+'-'+Date.now()})});
+    const r=await fetch('/api/'+op,{method:'POST',headers:{'content-type':'application/json',...passHeaders()},body:JSON.stringify({...body,rid:'r'+(++rid)+'-'+Date.now()})});
+    if(r.status===401){showKey();return;}
     const j=await r.json(); if(j.view) V=j.view; const x=j.result;
     if(x&&x.msg) logs.push(`<span class="${x.ok===false?'no':'ok'}">${badge(esc(x.msg))}</span>`);
     if(x&&x.data&&x.data.tag&&x.data.say){ talks.push({say:x.data.say,tag:x.data.tag,source:x.data.source,reason:x.data.reason,notes:x.data.notes||[],npc:(x.msg||'').split(/[【：]/)[0]}); talks=talks.slice(-6); }
@@ -99,10 +99,10 @@ async function api(op,body={}){
   render();
 }
 const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
-async function load(){V=await (await fetch('/api/view')).json();render();}
+async function load(){const r=await fetch('/api/view',{headers:passHeaders()});if(!r.ok){showKey();return;}V=await r.json();render();}
 function render(){
  const p=V.player;
- $('top').innerHTML=`<span>第 <b>${V.time.day}</b> 天 <b>${V.time.slotName}</b></span><span>地点 <b>${p.locationName||'未选'}</b></span><span>行动点 <b>${p.ap}</b></span><span>余音 <b>${p.echo}</b></span><span>危险值 <b class="danger">${p.danger}</b></span><span>${agentLabel()}</span><button onclick="api('new',{})">重开</button><button onclick="mark()" style="border-color:#c9a227">⚑ 标记问题</button><a href="/dev/replay" target="_blank" style="color:#8a93a6">开发回放</a>`;
+ $('top').innerHTML=`<span>第 <b>${V.time.day}</b> 天 <b>${V.time.slotName}</b></span><span>地点 <b>${p.locationName||'未选'}</b></span><span>行动点 <b>${p.ap}</b></span><span>余音 <b>${p.echo}</b></span><span>危险值 <b class="danger">${p.danger}</b></span><span>${agentLabel()}</span><button onclick="api('new',{})">重开</button><button onclick="mark()" style="border-color:#c9a227">⚑ 标记问题</button><button onclick="showReplay()">开发回放</button>`;
  $('loc').innerHTML='<h3>选地点（每段一次）</h3>'+V.choices.map(c=>`<button ${V.phase==='choose_location'&&c.open?'':'disabled'} onclick="api('choose',{loc:'${c.loc}'})" title="${c.reason||''}">${c.name}${c.reason?' ⚠':''}</button>`).join('');
  $('here').innerHTML='<h3>在场的人</h3>'+(V.here.length?V.here.map(n=>`<div class="npc"><b>${n.name}</b> <small>${n.title} · ${n.distance}格</small><span class="bub m${n.bubble.mood}">${n.bubble.detail==='icon'?n.bubble.mood:esc(n.bubble.text)}</span> <span>${talkUI(n)}</span></div>`).join(''):'<small>这里没有人，或还没选地点。</small>');
  $('scene').innerHTML=V.scene.length?'<h3>两人正在交谈（默认只能看到心声碎片）</h3>'+V.scene.map(t=>`<div class="npc"><b>${t.a}</b> 对 <b>${t.b}</b> 说话 <small>${t.distance}格</small> ${t.caught?'<span class="no">已被你惊动</span>':''}<br>${t.lines?t.lines.map(esc).join('<br>'):'<small>听不清…</small>'}<br><button ${V.phase==='act'&&!t.caught&&!t.lines?'':'disabled'} onclick="api('eavesdrop',{talk:'${t.id}'})">旁听 (1AP, ≤3格)</button> <input type="text" id="j${t.id}" maxlength="100" placeholder="加入时说的话（≤100字）"> <select id="ja${t.id}"><option value="">话题人物…</option>${Object.keys(NAMES).filter(x=>x!=='PLAYER').map(x=>`<option value="${x}">${NAMES[x]}</option>`).join('')}</select> <button ${V.phase==='act'&&!t.caught?'':'disabled'} onclick="api('join',{talk:'${t.id}',text:$('j${t.id}').value,about:$('ja${t.id}').value})">加入 (1AP, ≤2格)</button></div>`).join(''):'';
@@ -146,4 +146,5 @@ function fwit(){api('false_witness',{npc:val('fwn'),about:val('fwa'),text:val('f
 function forgeIt(){api('forge',{npc:val('fa'),text:val('ft')});}
 function destroyIt(){api('destroy',{ev:val('de')});}
 async function mark(){const t=prompt('哪里不对？写一句话。系统会记下当前这一步，开发能回到这里复现。');if(t===null)return;await api('note',{text:t});}
-load(); loadAgent();</body></html>
+async function showReplay(){ const tab=window.open('about:blank'); if(!tab)return; tab.opener=null; const r=await fetch('/dev/replay',{headers:passHeaders()}); const pre=tab.document.createElement('pre'); pre.textContent=JSON.stringify(await r.json(),null,2);tab.document.body.append(pre); }
+loadAgent();</body></html>
