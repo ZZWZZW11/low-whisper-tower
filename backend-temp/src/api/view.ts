@@ -12,6 +12,8 @@ import { fieldView } from '../engine/threads/fieldwork.ts';
 
 export interface PlayerView {
   fieldwork:ReturnType<typeof fieldView>;
+  /** Maximum player text length in Unicode code points. */
+  textLimit: number;
   version: number;
   time: { day: number; slot: string; slotName: string };
   phase: string;
@@ -56,6 +58,7 @@ export function playerView(g: Game): PlayerView {
   const pending = w.assembly?.pending;
   const view: PlayerView = {
     fieldwork:fieldView(g.ctx),
+    textLimit: cfg.p.input.maxTextLen as number,
     version: w.stateVersion,
     time: { day: w.day, slot: w.slot, slotName: SLOT_NAME[w.slot] ?? w.slot },
     phase: w.phase,

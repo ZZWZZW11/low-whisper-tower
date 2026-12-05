@@ -11,6 +11,7 @@ export const people = {
 } as const;
 export type Resident = keyof typeof people;
 export interface View {
+  textLimit?: number;
   fieldwork?: {id:string;title:string;step:number;total:number;label?:string;actor?:string;site?:string;blocked?:string;history:string[]}[];
   version: number;
   phase: "choose_location" | "act" | "assembly_vote" | "ended";

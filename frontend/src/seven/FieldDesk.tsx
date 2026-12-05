@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { limitPlayerText } from "./input";
 import { noteText, people, type Send, type View } from "./client";
 
 const kinds = {
@@ -68,6 +69,8 @@ export function FieldDesk({
   const npc = v.here.find((n) => n.id === id),
     atBoard = id === "O05",
     journal = id === "journal";
+  const textLimit = v.textLimit ?? 100;
+  const limitText = (value: string) => limitPlayerText(value, textLimit);
   const act = v.phase === "act",
     choice = v.choices.find((c) => c.loc === id);
   const topic = (
@@ -85,10 +88,11 @@ export function FieldDesk({
       <textarea
         value={text}
         rows={2}
-        maxLength={500}
-        onChange={(e) => write(e.target.value)}
+        onChange={(e) => write((e.nativeEvent as InputEvent).isComposing ? e.target.value : limitText(e.target.value))}
+        onCompositionEnd={(e) => write(limitText(e.currentTarget.value))}
         placeholder="写下你愿意让人听见的话…"
       />
+      <small>{Array.from(text).length}/{textLimit} 字</small>
     </label>
   );
   const showNotices = journal || id === "O02" || id === "agenda";
@@ -111,7 +115,7 @@ export function FieldDesk({
           <summary>{f.title} · {f.step}/{f.total}</summary>
           {f.history.map((entry,i)=><p key={i}>{entry}</p>)}
           {f.label && <><p>{f.label}{f.blocked?` · ${f.blocked}`:''}</p>
-            {!f.blocked && (journal||f.actor===id||!f.actor) && <>{f.actor && <label>当面怎么说 · {people[f.actor as keyof typeof people]}<textarea rows={2} maxLength={500} value={utterance} onChange={e=>setUtterance(e.target.value)} placeholder={f.label}/></label>}
+            {!f.blocked && (journal||f.actor===id||!f.actor) && <>{f.actor && <label>当面怎么说 · {people[f.actor as keyof typeof people]}<textarea rows={2} value={utterance} onChange={e=>setUtterance((e.nativeEvent as InputEvent).isComposing ? e.target.value : limitText(e.target.value))} onCompositionEnd={e=>setUtterance(limitText(e.currentTarget.value))} placeholder={f.label}/></label>}
             <button onClick={()=>send('fieldwork',{thread:f.id,step:String(f.step),text:utterance})}>{f.actor?'开口商量':'在现场办理'}</button></>}
             </>}
         </details>)}
@@ -251,7 +255,7 @@ export function FieldDesk({
             心声 · {npc.bubble.text || npc.bubble.mood}
           </p>
           {npc.conversation && <>
-            <label>自由对话<textarea value={utterance} rows={2} maxLength={500} onChange={e=>setUtterance(e.target.value)} placeholder={npc.conversation.question ?? '想聊什么，想打听什么，都可以直接说…'}/></label>
+            <label>自由对话<textarea value={utterance} rows={2} onChange={e=>setUtterance((e.nativeEvent as InputEvent).isComposing ? e.target.value : limitText(e.target.value))} onCompositionEnd={e=>setUtterance(limitText(e.currentTarget.value))} placeholder={npc.conversation.question ?? '想聊什么，想打听什么，都可以直接说…'}/></label>
             <button disabled={!utterance.trim() && !npc.conversation.question} onClick={()=>{
               const line=utterance.trim() || npc.conversation?.question;
               if(line) { send('conversation',{npc:id,text:line,action:'say'}); setUtterance(''); }
