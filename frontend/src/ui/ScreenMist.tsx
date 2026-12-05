@@ -3,14 +3,9 @@ import { useReducedMotion } from "./useReducedMotion";
 type Trip = { game: boolean; phase: "cover" | "wait" | "reveal" };
 const pageArrival = new EventTarget();
 
-// A page is identified by navigation state, never by the changing contents of a form or receipt.
-export function usePageArrival(page: string | null, suppressed = false) {
-  const previous = useRef<string | null>(null);
-  useLayoutEffect(() => {
-    const changed = previous.current !== page;
-    previous.current = page;
-    if (page !== null && changed && !suppressed) pageArrival.dispatchEvent(new Event('enter'));
-  }, [page, suppressed]);
+// Call only on a committed town/doorway entry, never on mount, refresh or panel changes.
+export function playEntryMist() {
+  if (!document.hidden) pageArrival.dispatchEvent(new Event('enter'));
 }
 
 export function PageMistHost() {
@@ -21,19 +16,15 @@ export function PageMistHost() {
     let frame = 0;
     const enter = () => {
       cancelAnimationFrame(frame);
-      // Coalesce nested page changes; the destination's native dialog has opened by this frame.
       frame = requestAnimationFrame(() => {
         if (!document.hidden && !document.querySelector('.screen-mist:not([data-phase="pass"])'))
           setPass(n => n + 1);
       });
     };
-    const visibility = () => { if (!document.hidden) enter(); };
     pageArrival.addEventListener('enter', enter);
-    document.addEventListener('visibilitychange', visibility);
     return () => {
       cancelAnimationFrame(frame);
       pageArrival.removeEventListener('enter', enter);
-      document.removeEventListener('visibilitychange', visibility);
     };
   }, [reduced]);
   const layer = useRef<HTMLDivElement>(null);
@@ -55,6 +46,7 @@ export function useScreenTrip() {
   const guard = useRef(false);
   function begin(game: boolean) {
     if (guard.current) return false;
+    if (!game) { play(false); return true; }
     guard.current = true;
     setArrived(false);
     setTrip({ game, phase: "cover" });

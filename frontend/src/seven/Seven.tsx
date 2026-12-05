@@ -3,7 +3,7 @@ import WalkStage from "../roam/WalkStage";
 import { WeatherClock } from "../roam/weather";
 import { maps, portal } from "../roam/world";
 import { useReducedMotion } from "../ui/useReducedMotion";
-import { usePageArrival } from '../ui/ScreenMist';
+import { playEntryMist } from '../ui/ScreenMist';
 import {
   people,
   playerMessage,
@@ -25,7 +25,8 @@ import "./seven.css";
 const nameOf = (id?: string) =>
   id === "PLAYER" ? "你" : (people[id as keyof typeof people] ?? "镇民");
 const home = () => location.assign(location.pathname);
-export default function Seven() {
+export default function Seven({ enteringFromMenu }: { enteringFromMenu: boolean }) {
+  const entryMistPending = useRef(enteringFromMenu);
   const [v, setView] = useState<View | null>(null),
     [busy, wait] = useState(false),
     gate = useRef(false);
@@ -39,8 +40,6 @@ export default function Seven() {
   } | null>(null);
   const [weather] = useState(() => new WeatherClock()),
     reduced = useReducedMotion();
-  const page = v && [v.time.day, v.time.slot, v.phase, v.player.location, desk, ask?.op].join('/');
-  usePageArrival(offline ? 'offline' : page, busy);
   useEffect(() => weather.connect(), [weather]);
   async function refresh() {
     if (gate.current) return;
@@ -75,6 +74,10 @@ export default function Seven() {
     confirm(null);
     try {
       const reply = await submit(op, fields, crypto.randomUUID());
+      if (op === 'choose' && v?.phase === 'choose_location' && reply.result.ok &&
+          reply.view.phase === 'act' && entryPose(reply.view).place !== 'town') {
+        entryMistPending.current = true;
+      }
       setView(reply.view);
       say(playerMessage(op, reply.result));
       if (v?.phase !== reply.view.phase || op === "new") open(null);
@@ -150,7 +153,11 @@ export default function Seven() {
         weather={weather}
         reduced={reduced}
         locked={locked}
-        ready={() => {}}
+        ready={() => {
+          if (!entryMistPending.current) return;
+          entryMistPending.current = false;
+          if (!finished && !vote) playEntryMist();
+        }}
         save={() => {}}
         home={() => inspect("menu")}
         deflection={danger}

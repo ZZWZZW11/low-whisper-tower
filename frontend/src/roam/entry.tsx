@@ -9,7 +9,7 @@ import {
 import { createRoot } from "react-dom/client";
 import MenuSign from "../MenuSign";
 import { setPass } from '../seven/session';
-import { PageMistHost, ScreenMist, usePageArrival, useScreenTrip } from "../ui/ScreenMist";
+import { PageMistHost, ScreenMist, useScreenTrip } from "../ui/ScreenMist";
 import { FREE_SLOT, fresh, readSave, type Save } from "./world";
 import { animateTitle, titleArt } from "./paint";
 import { LIGHT_KEY, readDaypart, type Daypart } from "./daylight";
@@ -45,7 +45,6 @@ function App() {
   const [helpOpen, setHelpOpen] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const { playing, trip, begin, ready, reduced } = useScreenTrip();
-  usePageArrival(playing ? null : helpOpen ? 'help' : 'title', !!trip);
   const part = preview ?? "morning";
   const [weather] = useState(() => new WeatherClock());
   const [clock] = useState(() => new RoamClock(part, !document.hidden));
@@ -109,7 +108,7 @@ function App() {
             paint={paint}
             animate={animate}
             action="进入七日局"
-            onStart={() => { setPass(''); location.search = '?seven'; }}
+            onStart={() => { setPass(''); location.assign('?seven#enter-town'); }}
             onRoam={roam}
             onHelp={() => setHelpOpen(true)}
           />

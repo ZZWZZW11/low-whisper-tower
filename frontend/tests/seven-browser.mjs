@@ -8,6 +8,7 @@ import { createServer } from 'node:http';
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
+import { FREE_SLOT, fresh, maps } from '../src/roam/world.ts';
 
 const children = [];
 async function launch(script, args, cwd, ready, env = {}) {
@@ -52,7 +53,7 @@ const model = createServer((req,res) => {
 try {
   const frontend = fileURLToPath(new URL("../", import.meta.url));
   await new Promise(resolve=>model.listen(0,'127.0.0.1',resolve));
-  for(const dir of ['scripts','data','src','agent','web']) {
+  for(const dir of ['scripts','data','src','agent']) {
     await cp(new URL(`../../backend-temp/${dir}/`,import.meta.url),join(sandbox,dir),{recursive:true,filter:path=>!path.endsWith('config.json')});
   }
   await writeFile(join(sandbox,'package.json'),'{"type":"module"}');
@@ -130,23 +131,48 @@ try {
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.locator('.ending-film[data-still=true]').waitFor();
   assert.equal(await button('跳至定格').count(), 0);
-  // The normal-motion pass paints over even native dialogs, then removes itself without grabbing focus.
+  // Count actual animation starts, including the free-roam cover, in normal motion.
   await page.emulateMedia({reducedMotion:'no-preference'});
   await page.addInitScript(() => {
     // Returning prototype players see the same public menu as new players.
     localStorage.setItem('jeekathon.whisperclock.first-morning.resume.v1', '首晨测试存档');
     localStorage.setItem('jeekathon.whisperclock.echo.resume.v1', '空栏测试存档');
     window.mistPasses = 0;
+    window.mistCovers = 0;
     document.addEventListener('animationstart', e => {
       if (e.animationName === 'mist-pass') window.mistPasses++;
+      if (e.animationName === 'mist-cover') window.mistCovers++;
     });
   });
   await page.goto(base);
-  await page.waitForFunction(() => window.mistPasses === 1);
+  const checkMist = async (passes, covers = 0) => {
+    // Let React, the host and CSS animationstart finish their next paints before asserting absence.
+    const counts = await page.evaluate(async () => {
+      for (let i=0; i<4; i++) await new Promise(requestAnimationFrame);
+      return [window.mistPasses,window.mistCovers];
+    });
+    assert.deepEqual(counts,[passes,covers]);
+  };
+  await checkMist(0);
   assert.deepEqual(await page.getByRole('navigation', {name:'主菜单'}).getByRole('button').allTextContents(), ['进入七日局', '自由漫游', '操作说明']);
   await page.getByRole('button', {name:/操作说明/}).click();
-  await page.waitForFunction(() => window.mistPasses === 2);
+  await checkMist(0);
   await page.locator('dialog[open]').getByRole('button',{name:'返回木牌'}).click();
+  const door = maps.town.doors.find(d => d.to === 'inn');
+  await page.evaluate(([key,save])=>localStorage.setItem(key,JSON.stringify(save)),[FREE_SLOT,{...fresh(),x:door.x,y:door.y+1}]);
+  await button('自由漫游').click();
+  await page.locator('.walk-surface[data-ready=true]').waitFor();
+  await page.locator('.screen-mist').waitFor({state:'detached'});
+  await checkMist(0,1);
+  await page.keyboard.press('ArrowUp');
+  await page.locator('.walk-surface[data-place=inn]').waitFor();
+  await checkMist(1,1);
+  await page.keyboard.press('ArrowDown');
+  await page.locator('.walk-surface[data-place=town]').waitFor();
+  await checkMist(1,1);
+  await page.keyboard.press('Escape');
+  await button('进入七日局').waitFor();
+  await checkMist(1,1);
   await button("进入七日局").click();
   assert.equal((await fetch(`${base}/seven-api/view`)).status,401);
   assert.equal((await fetch(`${base}/seven-api/new`,{method:'POST'})).status,401);
@@ -166,31 +192,36 @@ try {
   await keyInput.fill(testKey);
   await button('测试连接').click();
   await button('开始七日局').waitFor();
-  await page.evaluate(()=>window.mistPasses=0);
+  await checkMist(0);
   await button('开始七日局').click();
   await phase("choose_location");
   await page.waitForFunction(() => window.mistPasses === 1);
   await button('手记').click();
-  await page.waitForFunction(() => window.mistPasses === 2);
+  await checkMist(1);
   await button('木牌').click();
-  await page.waitForFunction(() => window.mistPasses === 3);
+  await checkMist(1);
   await button('合上').click();
-  await page.waitForFunction(() => window.mistPasses === 4);
+  await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+  await checkMist(1);
   await page.locator('.page-mist-layer').waitFor({state:'detached'});
   await page.emulateMedia({reducedMotion:'reduce'});
   await button('手记').click();
   await button('合上').click();
-  assert.equal(await page.evaluate(() => window.mistPasses), 4);
+  await checkMist(1);
+  await page.emulateMedia({reducedMotion:'no-preference'});
   await page.locator(".walk-surface[data-ready=true]").waitFor();
   await page.keyboard.press("e");
   await button("本段留在钟楼广场").click();
   await phase("act");
   assert.deepEqual(posts, ["/seven-api/choose"]);
+  await checkMist(1); // Staying at the outdoor square is not crossing a doorway.
   await page.reload();
   await phase("act");
   assert.equal(posts.length, 1);
   const surface = page.locator(".walk-surface[data-ready=true]");
   await surface.waitFor();
+  await checkMist(0); // Refresh restores the current view without re-entering it.
+  await page.emulateMedia({reducedMotion:'reduce'});
   await page.keyboard.down("ArrowLeft");
   await page.waitForFunction(
     () => Number(document.querySelector(".walk-surface").dataset.x) <= 37,

@@ -1,6 +1,5 @@
 import { lazy, useEffect, useRef, useState } from 'react';
 import { titleArt } from '../roam/paint';
-import { usePageArrival } from '../ui/ScreenMist';
 import { passHeaders, setPass } from './session';
 import './seven.css';
 import './town-gate.css';
@@ -17,12 +16,15 @@ export default function TownGate() {
   const [testing, wait] = useState(false), [message, report] = useState('');
   const [ticket, issue] = useState<Ticket | null>(null);
   const lock = useRef(false), canvas = useRef<HTMLCanvasElement>(null);
-  usePageArrival(!inside && service ? 'gate' : null);
+  const [fromMenu, setFromMenu] = useState(() => location.hash === '#enter-town');
+  useEffect(() => {
+    if (fromMenu) history.replaceState(history.state, '', location.pathname + location.search);
+  }, [fromMenu]);
   useEffect(() => {
     if (!inside && canvas.current) canvas.current.getContext('2d')?.drawImage(titleArt('morning', 0, true), 0, 0);
   }, [inside]);
   useEffect(() => {
-    const reset = () => { enter(false); issue(null); configure(null); retry(n => n + 1); };
+    const reset = () => { setFromMenu(false); enter(false); issue(null); configure(null); retry(n => n + 1); };
     window.addEventListener('seven-pass-expired', reset);
     return () => window.removeEventListener('seven-pass-expired', reset);
   }, []);
@@ -60,7 +62,7 @@ export default function TownGate() {
     } catch { report('没有收到模型回执，请检查连接后重试。'); }
     finally { lock.current = false; wait(false); }
   }
-  if (inside) return <Seven/>;
+  if (inside) return <Seven enteringFromMenu={fromMenu}/>;
   return <main className="seven town-gate" data-state={testing ? 'testing' : ticket ? 'ready' : 'idle'}>
     <canvas ref={canvas} width="480" height="270" aria-hidden="true"/>
     <article className="calibration">

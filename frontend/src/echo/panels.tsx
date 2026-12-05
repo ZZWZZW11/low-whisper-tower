@@ -16,7 +16,6 @@ import {
 } from "./shared";
 import { changedSpans } from "./diff";
 import { portraitUrl } from "./actors";
-import { usePageArrival } from '../ui/ScreenMist';
 export function Seal({ icon }: { icon: "book" | "time" | "bell" | "arrow" }) {
   const d = {
     book: "M3 5h5l4 2 4-2h5v13h-5l-4 2-4-2H3zM12 7v13",
@@ -150,7 +149,6 @@ export function Journal({
   const [tab, setTab] = useState<"echo" | "notes">(v.pair ? "echo" : "notes"),
     [kind, setKind] = useState<Note["kind"] | "all">("all");
   const [inference, write] = useState("");
-  usePageArrival(tab === 'notes' ? `notes/${kind}` : tab);
   const notes = v.notes.filter((n) => kind === "all" || kind === n.kind);
   return (
     <Modal label="消息簿" onClose={close} className="echo-book">

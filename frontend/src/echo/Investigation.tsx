@@ -22,7 +22,6 @@ import {
 } from "./shared";
 import { command, getState, makeCommand, subscribe, Trail } from "./client";
 import { Journal, Modal, Portrait, Seal } from "./panels";
-import { usePageArrival } from '../ui/ScreenMist';
 import "./echo.css";
 type Panel = "debate" | SceneTarget | "journal" | "end" | "pause" | null;
 export function Investigation(p: {
@@ -223,7 +222,6 @@ export function Investigation(p: {
     has = (id: string) => v.notes.some((n) => n.id === id),
     cost = npc ? talkCost(v, npc) : 0;
   const morning = v.morning;
-  usePageArrival([mode, v.turn, morning?.phase, pose.place, panel].join('/'), p.locked);
   const sceneAction = (id: SceneTarget) => {
     if (morning?.phase === 'visit') open(id);
     else if (morning && (id === "qi" || id === "bai")) open("debate");

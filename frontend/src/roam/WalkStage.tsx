@@ -1,5 +1,5 @@
-import { useLayoutEffect, useRef, useState } from "react";
-import { usePageArrival } from '../ui/ScreenMist';
+import { useLayoutEffect, useRef } from "react";
+import { playEntryMist } from '../ui/ScreenMist';
 import * as Phaser from "phaser";
 import { EchoMarks, nearest, type MapUi } from "../echo/marks";
 import { nearTargets, approachField } from './fieldTargets';
@@ -57,9 +57,6 @@ const keys: Record<string, Face> = {
 const STEP = 112,
   mid = (a: number) => (a + 0.5) * TILE;
 export default function WalkStage(props: Props) {
-  // Free roam has no outer scene state; only crossing a doorway changes this key.
-  const [room, setRoom] = useState(props.initial.place);
-  usePageArrival(props.ui ? null : room, props.locked);
   const hint = useRef<HTMLSpanElement>(null);
   const touchButton = useRef<HTMLButtonElement>(null);
   const cycleButton = useRef<HTMLButtonElement>(null);
@@ -424,8 +421,8 @@ export default function WalkStage(props: Props) {
                 this.scenery?.step(leg.from, leg.to, leg.face);
               leg = null;
               persist();
-               if (old !== s.place) {
-                 if (!ref.current.ui) setRoom(s.place);
+              if (old !== s.place) {
+                if (old === 'town') playEntryMist();
                 for (const k of held) blocked.add(k);
                 held = [];
                 queue = [];
