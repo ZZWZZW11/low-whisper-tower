@@ -900,8 +900,18 @@ function titleLandscape(part: Daypart) {
   let g = c.getContext("2d")!;
   const sky = daylight[part].sky;
   // Sky and luminous bodies have their own colors, not the terrain's pigment grade.
-  for (const [j, y, h] of [[0, 0, 270], [1, 37, 48], [2, 75, 55]]) {
-    g.fillStyle = sky[j]; g.fillRect(0, y, 480, h);
+  if (part === "afternoon") {
+    // Blend on the native pixel canvas, before the sun, drifting clouds and ridges are drawn.
+    const wash = g.createLinearGradient(0, 0, 0, 100);
+    wash.addColorStop(0, sky[0]);
+    wash.addColorStop(.58, sky[1]);
+    wash.addColorStop(1, sky[2]);
+    g.fillStyle = wash;
+    g.fillRect(0, 0, c.width, c.height);
+  } else {
+    for (const [j, y, h] of [[0, 0, 270], [1, 37, 48], [2, 75, 55]]) {
+      g.fillStyle = sky[j]; g.fillRect(0, y, 480, h);
+    }
   }
   if (part === "night") {
     for (let i = 0; i < 47; i++) {
