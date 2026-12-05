@@ -421,6 +421,14 @@ function ground(g: G, m: MapDef) {
           r(g, x + ((k + j) % 2) * 8, y + k * 8, 1, 8, "#947e60");
           r(g, x + 2 + n * 5, y + k * 8 + 3, n * 8 + 2, 1, "#b99c77");
         }
+        // Per-plank tone drift so the floor does not read as one repeated tile.
+        const tone = noise(i * 5 + 1, j * 3 + 2);
+        if (tone > 0.72 || tone < 0.26) {
+          g.save();
+          g.globalAlpha = 0.16;
+          r(g, x, y + (i % 2) * 8 + 1, 16, 7, tone > 0.5 ? "#caa97a" : "#5f4a36");
+          g.restore();
+        }
       } else if (t === "grass" || t === "forest" || t === "court") {
         for (let k = 0; k < 4; k++) {
           const a = noise(i * 7 + k, j) * 13,
@@ -465,6 +473,56 @@ function ground(g: G, m: MapDef) {
         r(g, x + 4 + (j % 2) * 7, y + 6, 1, 8, "#525e55");
       }
     }
+}
+// Each room hangs something on the back wall between its windows so the four interiors read differently.
+function wallDecor(g: G, id: Place, m: MapDef) {
+  for (const wx of roomWindows(m)) {
+    const cx = wx + 69;
+    if (cx > m.w * 16 - 24) continue;
+    const seed = wx / 16;
+    if (id === "herbs") {
+      r(g, cx - 9, 6, 18, 1, timber);
+      r(g, cx - 9, 7, 18, 1, beam);
+      [-6, 0, 6].forEach((dx, k) => {
+        const leaf = ["#7f9c6e", "#a3a867", "#8d6f8f"][(k + seed) % 3];
+        r(g, cx + dx, 8, 1, 4, "#6b5a3e");
+        r(g, cx + dx - 2, 12, 5, 7, leaf);
+        r(g, cx + dx - 1, 13, 2, 3, "#c9cf9f");
+        r(g, cx + dx - 1, 19, 3, 2, leaf);
+      });
+    } else if (id === "watch") {
+      panel(g, cx - 10, 5, 20, 17, "#9a7c55", "#b8996e", timber);
+      r(g, cx - 8, 8, 7, 9, paper);
+      r(g, cx + 1, 7, 7, 10, "#d9c8a0");
+      for (let y = 10; y < 16; y += 2) {
+        r(g, cx - 7, y, 5, 1, "#8a7a5c");
+        r(g, cx + 2, y - 1, 5, 1, "#8a7a5c");
+      }
+      r(g, cx - 5, 8, 1, 1, "#a4443c");
+      r(g, cx + 4, 7, 1, 1, "#a4443c");
+    } else if (id === "hall") {
+      r(g, cx - 8, 5, 16, 1, beam);
+      r(g, cx - 7, 6, 14, 17, "#6c4f5a");
+      r(g, cx - 7, 6, 14, 1, "#8a6573");
+      r(g, cx - 4, 23, 3, 2, "#6c4f5a");
+      r(g, cx + 1, 23, 3, 2, "#6c4f5a");
+      r(g, cx - 2, 10, 4, 5, "#d4b574");
+      r(g, cx - 3, 14, 6, 2, "#d4b574");
+      r(g, cx, 16, 1, 1, "#d4b574");
+    } else if (id === "inn") {
+      r(g, cx - 1, 3, 2, 3, timber);
+      panel(g, cx - 9, 6, 18, 12, "#8a6540", "#a98557", timber);
+      r(g, cx - 4, 9, 6, 6, "#d9c9a0");
+      r(g, cx - 4, 8, 6, 1, "#f0e8d0");
+      r(g, cx + 2, 10, 2, 3, "#d9c9a0");
+      r(g, cx - 3, 12, 4, 1, "#a89873");
+    } else if (id === "mill") {
+      for (let y = 6; y < 20; y += 3)
+        for (let x = cx - 8; x < cx + 8; x += 3)
+          r(g, x + (y % 2), y, 1, 1, "#8d7a58");
+      r(g, cx - 8, 5, 17, 1, timber);
+    }
+  }
 }
 function item(g: G, p: Prop, m: MapDef) {
   const x = p.x * 16,
@@ -817,6 +875,7 @@ export function layers(id: Place, part: Daypart, lamps = lampsOf(maps[id])) {
     }
     for (const x of roomWindows(m))
       windowBox(g, x, 7, 26, 14, id === "inn", id === "watch");
+    wallDecor(g, id, m);
     for (let y = 32; y < hh - 16; y++) {
       const dark = y < 38 ? 0.16 * (1 - (y - 32) / 6) : 0;
       if (dark) {

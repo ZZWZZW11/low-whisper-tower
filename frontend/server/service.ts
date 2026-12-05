@@ -179,13 +179,24 @@ export function echoPlugin(env: Record<string, string> = {}): Plugin {
       void service.handle(req, res, next);
     });
     if (server.httpServer) service.bind(server.httpServer);
-    if (!preview)
+    // Prototype art is dev-only; a capture build (`vite build --mode capture`) may opt in with LWT_LOCAL_ART=1.
+    if (!preview || process.env.LWT_LOCAL_ART === "1")
       server.middlewares.use((req, res, next) => {
+        const sprite = /^\/local-art\/sprite\/(N0[1-6])\.png$/.exec(req.url ?? "");
+        if (sprite) {
+          const file = join(root, ".echo-art", `sprite-${sprite[1]}.png`);
+          if (!existsSync(file)) { res.statusCode = 404; res.end(); return; }
+          res.setHeader("Content-Type", "image/png");
+          res.end(readFileSync(file));
+          return;
+        }
         const portrait=/^\/local-art\/seven\/(N0[1-6])\.png$/.exec(req.url ?? '');
         if(portrait) {
           const names: Record<string,string> = {N01:'沈砚庭',N02:'贺铁',N03:'白芷',N04:'戚守',N05:'柳三娘',N06:'阿朔'};
           const id=portrait[1];
-          const file=join(root,'../项目资料/美术设计/对话立绘',`角色-${id}-${names[id]}.png`);
+          const revised=join(root,'../项目资料/美术设计/试玩修订版/对话立绘',`${id}.png`);
+          const file=process.env.LWT_PORTRAIT_SET==='original' || !existsSync(revised)
+            ? join(root,'../项目资料/美术设计/对话立绘',`角色-${id}-${names[id]}.png`) : revised;
           if(!existsSync(file)){res.statusCode=404;res.end();return;}
           res.setHeader('Content-Type','image/png');
           res.end(readFileSync(file));return;

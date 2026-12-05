@@ -1,5 +1,6 @@
 import {useState} from 'react';
 import {people,type Resident} from './client';
+import {LOCAL_ART} from '../echo/localArt';
 
 // Original vector busts for distributable builds. Local development can display the team's source portraits.
 const coats:Record<Resident,string>={N01:'#574957',N02:'#424f62',N03:'#657f77',N04:'#695d46',N05:'#884f42',N06:'#827858'};
@@ -27,7 +28,7 @@ function Engraving({id}:{id:Resident}) {
 }
 export default function Portrait({id}:{id:Resident}) {
   const [missing,setMissing]=useState(false);
-  return <figure className="seven-portrait">{import.meta.env.DEV && !missing
+  return <figure className="seven-portrait">{LOCAL_ART && !missing
     ? <img src={`/local-art/seven/${id}.png`} alt={`${people[id]}半身立绘`} onError={()=>setMissing(true)}/>
     : <Engraving id={id}/>}</figure>;
 }

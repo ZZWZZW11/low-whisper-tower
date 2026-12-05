@@ -1,7 +1,16 @@
 import type { Npc } from "./shared.ts";
+import { localSprite } from "./localArt.ts";
 // Original 18×25 figures: each coat has a different silhouette and trade tool.
 export type Figure = Npc | 'qi' | 'mayor' | 'shao';
 export function residentArt(n: Figure) {
+  const local = localSprite(n);
+  if (local) {
+    const s = document.createElement("canvas");
+    s.width = local.naturalWidth;
+    s.height = local.naturalHeight;
+    s.getContext("2d")!.drawImage(local, 0, 0);
+    return s;
+  }
   const c = document.createElement("canvas");
   c.width = 18;
   c.height = 25;

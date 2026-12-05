@@ -14,6 +14,7 @@ import { directLight } from "../roam/weather";
 import { gradeSprite } from "../roam/lightArt";
 import { TILE, type Save } from "../roam/world";
 import { residentArt, type Figure } from "./actors";
+import { localSprite } from "./localArt";
 import type * as Phaser from "phaser";
 import {nearTargets,type FieldTarget} from '../roam/fieldTargets';
 export type MapAnchor = FieldTarget & { figure?:Figure; caption?:string};
@@ -141,7 +142,7 @@ export class EchoMarks {
     }
   }
   private actorKey(id: Figure, part: Daypart, light: number) {
-    const key = `town-resident:${id}:${part}:${light}`;
+    const key = `town-resident:${id}:${part}:${light}:${localSprite(id) ? "art" : "vec"}`;
     if (!this.scene.textures.exists(key))
       this.scene.textures.addCanvas(
         key,
