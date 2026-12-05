@@ -4,7 +4,6 @@ import type { SpeakPlan } from "../../agent/types.ts";
 import type { Ctx } from "../core/ctx.ts";
 import { getSusp } from "../core/state.ts";
 import type { NpcId } from "../core/types.ts";
-import { retrieve } from "../rules/memory.ts";
 import type { DialogueKind } from "./dialogue.ts";
 
 export interface ReplyPlan {
@@ -25,16 +24,12 @@ export interface ReplyInput {
   subject?: string;
 }
 
-/** 一句台词最长字数。超过就不当作「一句话能说完的信息」。 */
-const MAX_INFO_CHARS = 70;
-
 export function planReply(ctx: Ctx, id: NpcId, o: ReplyInput): ReplyPlan {
   const { cfg, w } = ctx;
   const c = cfg.content;
   const sc = c.secretClaims[id];
   const cv = c.cover[id];
   const secretKeys = sc?.keys ?? [];
-  const name = (x: string): string => cfg.npcById[x]?.name ?? x;
 
   if (o.revealed && sc) return { plan: { stance: "reveal", say: sc.say, mustInclude: sc.keys, forbid: [] }, tag: "说实话" };
   if (o.coverGiven && cv) return { plan: { stance: "cover", say: cv.text, mustInclude: cv.keys, forbid: secretKeys }, tag: "在撒谎" };
@@ -49,12 +44,16 @@ export function planReply(ctx: Ctx, id: NpcId, o: ReplyInput): ReplyPlan {
   // ask / probe / free 的普通回答。对玩家戒心太重时不接话。
   if (getSusp(w, id, "PLAYER") >= (cfg.p.dialogue.stonewallSuspicion as number)) return evade();
 
-  const people = o.subject ? [o.subject] : [];
-  const mems = retrieve(ctx, id, { text: o.text, people }, 12).filter((m) => (m.kind === "saw" || m.kind === "heard") && m.speaker !== "PLAYER" && m.speaker !== id);
-  for (const m of [...mems].reverse()) {
-    const line = m.kind === "saw" ? `我亲眼看到：${m.text}` : m.speaker === "ANON" ? `酒牌上有人写：${m.text}` : `${name(String(m.speaker))}跟我说过：${m.text}`;
-    if ([...line].length > MAX_INFO_CHARS || secretKeys.some((k) => line.includes(k))) continue;
-    return { plan: { stance: "plain", say: line, mustInclude: [], forbid: secretKeys }, tag: "如实转述" };
-  }
-  return { plan: { stance: "plain", say: c.unknown[id] ?? "这事我不清楚，帮不上你。", mustInclude: [], forbid: secretKeys }, tag: "不清楚" };
+  // 仅使用明确标记为公开的资料。其他记忆可能包含秘密或未经核实的传闻。
+  const npc = cfg.npcById[id]!;
+  const identity = /你是谁|你叫什么|你的名字|你是做什么|你做什么|你在镇上做什么|你平时做什么|你的工作|你的职责|什么身份|什么职业/.test(o.text);
+  const background = /镇上.*(发生|怎么|什么|情况)|小镇.*(发生|怎么|什么|情况)|钟楼.*(发生|怎么|情况)|钟.*(停|怎么)|钥匙.*(怎么|发生|失踪)/.test(o.text);
+  const fallback = identity ? `我是${npc.name}，是镇上的${npc.title}。`
+    : background ? (c.background[0] ?? c.unknown[id] ?? "这事我不清楚。")
+    : (c.unknown[id] ?? "这事我不清楚，帮不上你。");
+  const publicText = [npc.name, npc.title, ...c.background].join(" ");
+  const forbidden = [...new Set(Object.values(c.secretClaims).flatMap((secret) => secret.keys))]
+    .filter((key) => key && !publicText.includes(key));
+  return { plan: { stance: "plain", publicAnswer: true, say: fallback,
+    mustInclude: identity ? [npc.title] : [], forbid: forbidden }, tag: identity || background ? "回应" : "不清楚" };
 }

@@ -71,7 +71,7 @@ test("普通闲聊没有可说的：明确说不知道，标「不清楚」，�
   g.w.suspicion["N05>PLAYER"] = 10;
   const r = await g.talk({ target: "N05", kind: "ask", text: "最近镇上有什么新鲜事？" });
   const d = r.data as { say: string; tag: string };
-  assert.ok(["不清楚", "如实转述"].includes(d.tag), d.tag);
+  assert.ok(["不清楚", "回应"].includes(d.tag), d.tag);
   assert.ok(!ELLIPSIS_END.test(d.say), d.say);
 });
 

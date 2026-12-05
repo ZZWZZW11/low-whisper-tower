@@ -22,7 +22,9 @@ const SYSTEM_SPEAK =
   "不超过 limits.maxSentences 句，每句不超过 limits.maxCharsPerSentence 个字。格式：{\"say\":\"……\"}。";
 
 function systemFor(req: ModelRequest): string {
-  const extra = req.task === "decide" ? SYSTEM_DECIDE : SYSTEM_SPEAK;
+  const extra = req.task === "decide" ? SYSTEM_DECIDE : req.reply?.publicAnswer
+    ? "任务 speak：回答 playerSaid，只能依据 ctx 中的公开身份与记忆，不知道就说不知道，不要编造事实。用角色说话风格回答，不超过两句，每句不超过40字。输出 JSON：{\"say\":\"……\"}。"
+    : SYSTEM_SPEAK;
   return `${SYSTEM_BASE}\n角色：${req.ctx.npc.name}（${req.ctx.npc.title}），说话风格：${req.ctx.npc.style}。\n${extra}`;
 }
 
@@ -75,7 +77,7 @@ export async function callModel(req: ModelRequest, cfg: AgentConfig): Promise<st
     temperature: cfg.temperature,
     messages: [
       { role: "system", content: systemFor(req) },
-      { role: "user", content: JSON.stringify({ task: req.task, ctx: req.ctx, candidates: req.candidates, playerSaid: req.playerSaid, intent: req.intent, reply: req.reply, limits: req.limits }) },
+      { role: "user", content: JSON.stringify({ task: req.task, ctx: req.ctx, candidates: req.candidates, playerSaid: req.playerSaid, intent: req.intent, reply: req.reply?.publicAnswer ? { stance: req.reply.stance, publicAnswer: true, mustInclude: req.reply.mustInclude } : req.reply, limits: req.limits }) },
     ],
   });
 

@@ -44,6 +44,8 @@ export type Stance = "reveal" | "cover" | "evade" | "plain";
 
 export interface SpeakPlan {
   stance: Stance;
+  /** 普通问答可依据公开资料自由措辞；say 是失败时的保底。 */
+  publicAnswer?: boolean;
   /** 必须说出的内容，模型可以换口吻但不能漏掉意思。plain 时可能为空（没有可说的就如实说不清楚）。 */
   say: string;
   /** reveal、cover 时台词里至少要出现其中一个词，否则判为没说出来。 */

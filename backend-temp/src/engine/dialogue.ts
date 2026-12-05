@@ -134,7 +134,7 @@ export async function talk(ctx: Ctx, rt: AgentRuntime, t: TalkInput): Promise<Ac
   // 秘密释放
   let secretLine = "";
   const asking = t.kind === "ask" || t.kind === "probe" || t.kind === "free";
-  const asks = asking && !!t.text && /秘密|真相|实话|那晚|钥匙/.test(t.text);
+  const asks = asking && !!t.text && /秘密|真相|实话|那晚/.test(t.text);
   const confessedBefore = w.flags[`revealed:${id}`] === true;
   if (asks && releaseOk(ctx, id, weaknessTouched(ctx, id, t.text ?? "", t.kind), !!t.gift)) {
     secretLine = revealSecret(ctx, id);
@@ -149,7 +149,7 @@ export async function talk(ctx: Ctx, rt: AgentRuntime, t: TalkInput): Promise<Ac
   // 被问到自己的秘密话题：先给掩饰说法，作为 NPC 的主张写入听者记忆，供后续矛盾检测。
   // 已经交代过的人不再掩饰：再问一次，他把交代过的话重复一遍。
   const cv = cfg.content.cover[id];
-  const coverTopic = !!cv && (t.kind === "ask" || t.kind === "probe") && (!t.topic || t.topic === cv.topic) && /那晚|昨夜|钥匙|封签|账|在哪|做什么/.test(text);
+  const coverTopic = !!cv && (t.kind === "ask" || t.kind === "probe") && (!t.topic || t.topic === cv.topic) && /那晚|昨夜|封签|账|钥匙.*(你|见过|拿|偷)|你.*钥匙/.test(text);
   const repeatConfession = !secretLine && confessedBefore && (asks || coverTopic);
   let coverGiven = false;
   if (coverTopic && !secretLine && !confessedBefore && cv) {
@@ -169,13 +169,22 @@ export async function talk(ctx: Ctx, rt: AgentRuntime, t: TalkInput): Promise<Ac
   // 回复：规则层先定好这一轮怎么回应、必须说出什么（reply.ts），agent 只负责措辞，guard 校验有没有说完整。
   const rp = planReply(ctx, id, { kind: t.kind, text, asks, revealed: !!secretLine || repeatConfession, coverGiven, ...(subject ? { subject } : {}) });
   const req = makeRequest(ctx, id, "speak", { playerSaid: text, intent: t.kind, reply: rp.plan });
+  if (rp.plan.publicAnswer) {
+    // 普通回答只发送公开背景；私有目标、软肋、记忆与证据均不可进入模型请求。
+    req.ctx.npc = { ...req.ctx.npc, goal: "", stance: "", weakness: "" };
+    req.ctx.memories = w.memories.filter((m) => m.holder === id && m.kind === "seed" && cfg.content.background.includes(m.text))
+      .map((m) => ({ id: m.id, kind: m.kind, text: m.text, speaker: String(m.speaker), day: m.day, slot: m.slot }));
+    req.ctx.evidence = [];
+    req.ctx.suspicion = {};
+  }
   const out = await runAgent(rt, req, knownRefs(ctx, id));
   w.adopted.push({ tick: w.tick, kind: "speak", npc: id, output: out });
   const say = out.output.say ?? rp.plan.say;
   addMemory(w, { holder: id, kind: "told", text: say, speaker: id, location: loc });
   addClue(w, `${cfg.npcById[id]?.name}说：${say}`, "某人说");
-  const label = cfg.p.dialogue.showStance ? `【${rp.tag}】` : "";
-  return done(`${cfg.npcById[id]?.name}${label}：「${say}」${notes.length ? "\n  → " + notes.join("；") : ""}`, { say, notes, stance: rp.plan.stance, tag: rp.tag, source: out.source, ...(out.reason ? { reason: out.reason } : {}) });
+  const tag = rp.plan.publicAnswer ? (/不清楚|不知道|不知情|没听说|无法答复|没有掌握/.test(say) ? "不清楚" : "回应") : rp.tag;
+  const label = cfg.p.dialogue.showStance ? `【${tag}】` : "";
+  return done(`${cfg.npcById[id]?.name}${label}：「${say}」${notes.length ? "\n  → " + notes.join("；") : ""}`, { say, notes, stance: rp.plan.stance, tag, source: out.source, ...(out.reason ? { reason: out.reason } : {}) });
 }
 
 /**

@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
 import { loadConfig } from "../src/core/config.ts";
 import { createWorld } from "../src/core/state.ts";
@@ -9,7 +10,7 @@ import { newEvidence } from "../src/rules/evidence.ts";
 import { getSusp } from "../src/core/state.ts";
 
 function mk(): Ctx {
-  const cfg = loadConfig(new URL("../data", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1"));
+  const cfg = loadConfig(fileURLToPath(new URL("../data", import.meta.url)));
   return { cfg, w: createWorld(cfg, 1), rng: new Rng(1) };
 }
 
