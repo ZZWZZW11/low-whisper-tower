@@ -16,6 +16,7 @@ export interface Psyche {
 }
 
 export interface NpcState {
+  social?: SocialCommitment[];
   id: NpcId;
   alive: boolean;
   fled: boolean; // 逃亡离镇，仍算存活
@@ -30,6 +31,16 @@ export interface NpcState {
   todos: Todo[];
   /** 本段已转述的主张数，每段重置。 */
   retoldThisSlot: number;
+}
+
+export type SocialKind = 'confidence'|'expose'|'meet'|'verify'|'ledger'|'introduce'|'testify'|'withhold'|'confront'|'truce'|'withdraw'|'trade'|'recruit';
+export interface SocialCommitment {
+  kind: SocialKind;
+  target: Actor;
+  day: number;
+  slot: Slot;
+  words: string;
+  status: 'pending'|'kept'|'broken'|'withdrawn'|'missed';
 }
 
 export interface Todo {
@@ -209,6 +220,7 @@ export interface GameResult {
 }
 
 export interface World {
+  fieldwork?: Record<string, Array<{day:number;slot:Slot;loc:LocId;actor:Actor;text:string;result:string}>>;
   seed: number;
   day: number; // 1–7
   slot: Slot;

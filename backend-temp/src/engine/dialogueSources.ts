@@ -37,9 +37,10 @@ export function billingKey(ctx:Ctx,id:NpcId,source?:Source) {
   return m?.dialogueKey ?? (m?.claimId ? `heard:${m.claimId}` : source.key);
 }
 
-export function recordSpeech(ctx:Ctx,id:NpcId,text:string,say:string,source:Source|undefined,isNew:boolean) {
+export function recordSpeech(ctx:Ctx,id:NpcId,text:string,say:string|undefined,source:Source|undefined,isNew:boolean) {
   const {w,cfg}=ctx, location=w.player.location!, audience=hearersOfPlayer(ctx,id);
   for(const holder of audience) addMemory(w,{holder,kind:'heard',speaker:'PLAYER',text,location});
+  if(say===undefined) return; // silence is not testimony, even for bystanders
   const listeners=audience.filter(n=>n!==id);
   const parent=source?.claimId ? w.claims.find(c=>c.id===source.claimId) : undefined;
   let claimId:string|undefined;

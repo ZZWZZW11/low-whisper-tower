@@ -21,14 +21,16 @@ import { closeAssembly, isAssemblyDay, openAssembly, planAssembly } from "./asse
 import { eavesdrop, join, prepareScene } from "./overhear.ts";
 import { castEcho, fireEcho, leaveBoardMessage, readBoard } from "./board.ts";
 import { rollRandomEvent } from "./events.ts";
-import { checkExposure, corrupt, corruptedSpeak, corruptedTipoff, falseWitness } from "./corrupt.ts";
+import { checkExposure, recruitmentBlock, grant, METHOD_NAMES, corruptedSpeak, corruptedTipoff, falseWitness } from "./corrupt.ts";
 import type { Method } from "./corrupt.ts";
 import { assignDistances } from "./scene.ts";
 import { flee, learnConfession, f03, lynch, nightAttacks, riot, sever } from "./night.ts";
 import { planBehaviors, resolveBehaviors } from "./npc.ts";
 import { f03Approach, locIsOpen, moveAttendees, placeNpcs, playerChoices } from "./place.ts";
 import { DIALOGUE_KINDS, talk } from "./dialogue.ts";
-import { converse } from './conversation.ts';
+import { converse, settleVisits, proposeSpeech, commitSpeech, finishDeflection } from './conversation.ts';
+import { morningMeetings, meetPlayer } from './social.ts';
+import {assignDuties,commitField,fieldBeat} from './threads/fieldwork.ts';
 import type { TalkInput } from "./dialogue.ts";
 import { aboutError, evidenceError, firstError, locationError, npcIdError, oneOfError, textError } from "./input.ts";
 
@@ -90,8 +92,11 @@ export class Game {
     else if (w.slot === "evening") w.assemblyPlan = null;
     learnConfession(this.ctx);
     placeNpcs(this.ctx);
+    morningMeetings(this.ctx);
     if (isAssemblyDay(this.ctx)) moveAttendees(this.ctx);
     f03Approach(this.ctx);
+    assignDuties(this.ctx);
+    await settleVisits(this.ctx,this.rt);
     await planBehaviors(this.ctx, this.rt);
     const rnd = rollRandomEvent(this.ctx);
     if (rnd) this.say(`随机事件 ${rnd}`);
@@ -127,8 +132,12 @@ export class Game {
     if (bad) return { ok: false, msg: bad };
     if (!locIsOpen(this.ctx, loc)) return { ok: false, msg: "那里现在去不了" };
     w.player.location = loc;
+    meetPlayer(this.ctx);
     w.phase = "act";
     assignDistances(this.ctx);
+    if(loc==='L5' && w.slot!=='evening' && w.flags.escrowKey && w.npcs.N02.alive && !w.npcs.N02.fled && w.npcs.N02.psyche.F<cfg.p.psyche.flee){
+      w.npcs.N02.location=loc; w.npcPlan.N02!.loc=loc; w.npcDist.N02=1;
+    }
     prepareScene(this.ctx);
     const l = cfg.locById[loc];
     if (l?.nightLocked && w.slot === "evening") {
@@ -161,6 +170,23 @@ export class Game {
     const { w } = this;
     return w.phase === "act" && w.playerAtAssembly && !w.player.ledgerToAssembly &&
       w.evidence.some(e => e.clueId === "K04" && e.foundBy === "PLAYER" && !e.forged && !e.destroyed);
+  }
+  async fieldwork(id:string,step:number,words:string) {
+    const blocked=this.guard()??textError(this.ctx,words);
+    if(blocked)return typeof blocked==='string'?act.fail(blocked):blocked;
+    const beat=fieldBeat(this.ctx,id,step);
+    if(!beat)return act.fail('现场条件已变化，翻开手记重新核对。');
+    const {t,b,actor}=beat;
+    if(!actor){commitField(this.ctx,t,b,undefined,'');return act.done(b.label);}
+    this.busy=true;
+    try {
+      const text=words.trim()||b.label;
+      const speech=await proposeSpeech(this.ctx,this.rt,actor,text,{field:b.label});
+      if(speech.recovery)return finishDeflection(this.ctx,actor,text,speech);
+      commitSpeech(this.ctx,actor,text,speech);
+      if(speech.agrees)commitField(this.ctx,t,b,actor,speech.say);
+      return act.done(speech.say,{say:speech.say,agreed:speech.agrees});
+    } finally {this.busy=false;}
   }
   fileLedger() {
     const blocked = this.guard();
@@ -199,7 +225,21 @@ export class Game {
     return this.guard() ?? firstError(textError(this.ctx, text), as === undefined ? null : npcIdError(as)) ?? leaveBoardMessage(this.ctx, subject, text, as);
   }
   echo() { return this.guard() ?? castEcho(this.ctx); }
-  corrupt(target: NpcId, method: Method) { return this.guard() ?? firstError(npcIdError(target)) ?? corrupt(this.ctx, target, method); }
+  async corrupt(target:NpcId,method:Method,words?:string) {
+    const blocked=this.guard()??firstError(npcIdError(target),textError(this.ctx,words))??recruitmentBlock(this.ctx,target,method);
+    if(blocked) return blocked;
+    const text=words?.trim() || `我愿意付出${METHOD_NAMES[method]}。你肯和我合作吗？`;
+    this.busy=true;
+    try {
+      const speech=await proposeSpeech(this.ctx,this.rt,target,text,{recruit:method});
+      if(speech.recovery) return finishDeflection(this.ctx,target,text,speech);
+      commitSpeech(this.ctx,target,text,speech);
+      if(speech.social?.kind!=='recruit') return act.done(speech.say);
+      act.spendAp(this.ctx,this.ctx.cfg.p.corruption.apCost);
+      const result=grant(this.ctx,target,method);
+      return act.done(`${speech.say}\n${result.msg}`,result.data);
+    } finally {this.busy=false;}
+  }
   falseWitness(target: NpcId, pointsTo: NpcId, text: string) {
     return this.guard() ?? firstError(npcIdError(target), npcIdError(pointsTo), textError(this.ctx, text)) ?? falseWitness(this.ctx, target, pointsTo, text);
   }
@@ -232,6 +272,7 @@ export class Game {
 
   private async settleSlot(): Promise<{ ended: boolean; log: string[]; awaitingVote?: boolean }> {
     const { w } = this.ctx;
+    await settleVisits(this.ctx,this.rt,true);
     resolveBehaviors(this.ctx);
     let hadAssembly = false;
     if (w.slot === "evening" && isAssemblyDay(this.ctx)) {

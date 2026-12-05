@@ -302,11 +302,12 @@ export default function Seven({ enteringFromMenu }: { enteringFromMenu: boolean 
               <h3>最后的镇民名册</h3>
               <p>死者：{finished.casualties.join("、") || "无"}</p>
               <h3>钟声留下的因果</h3>
-              {finished.chain.length ? (
+            {finished.chain.length ? (
                 finished.chain.map((s, i) => <p key={i}>{s}</p>)
               ) : (
                 <p>没有记录到死亡或离镇。</p>
               )}
+              {v.fieldwork?.some(f=>f.step>0) && <section><h3>你经手的事</h3>{v.fieldwork.filter(f=>f.step>0).map(f=><p key={f.id}>{f.title} · {f.step}/{f.total}　{f.history.at(-1)}</p>)}</section>}
               <h3>你说过的谎</h3>
               <p>{finished.lies.join("；") || "没有留下谎言。"}</p>
               <button onClick={home}>返回木牌</button>

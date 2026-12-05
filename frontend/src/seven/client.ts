@@ -11,6 +11,7 @@ export const people = {
 } as const;
 export type Resident = keyof typeof people;
 export interface View {
+  fieldwork?: {id:string;title:string;step:number;total:number;label?:string;actor?:string;site?:string;blocked?:string;history:string[]}[];
   version: number;
   phase: "choose_location" | "act" | "assembly_vote" | "ended";
   time: {
@@ -80,6 +81,7 @@ export interface View {
   } | null;
 }
 export type Op =
+  | 'fieldwork'
   | "choose"
   | "observe"
   | "file_ledger"

@@ -69,18 +69,25 @@ test('付费追问先预览、后确认，确认前不显示草稿，不写入�
   const repeat=await g.conversation('N04','say','再说一遍','');assert.equal(repeat.data?.cost,0);assert.equal(g.w.player.talksThisSlot.N04,1);
 });
 
-test('无服务、超时、越权引用、格式或来源校验失败：两个入口都不代答、不结算',async()=>{
-  for(const mode of ['offline','timeout','invalid','foreign','ungrounded']) {
+test('生成或校验失败后按角色回避；持续断线时沉默。两个入口都不结算失败的动作',async()=>{
+  const deflection='你这一问，我还真拿不准。';
+  for(const mode of ['offline','outage','timeout','invalid','foreign','ungrounded']) {
     const g=await Game.start({root,seed:7});await g.chooseLocation('L1');
     if(mode!=='offline') useModel(g,()=>{
-      if(mode==='timeout') throw new Error('timeout');
+      if(mode==='timeout'||mode==='outage') throw new Error('timeout');
       if(mode==='invalid') return 'bad response';
       return {say:'我亲眼看见了。',source:mode==='foreign'?'secret:N06':null};
-    },false);
-    const before=JSON.stringify(g.w);
+    },false, mode==='outage'?undefined:deflection);
+    const before=structuredClone(g.w);
+    const silent=mode==='offline'||mode==='outage';
     for(const r of [await g.conversation('N03','say','那晚呢？',''),await g.talk({target:'N03',kind:'threat',text:'说吧'})]) {
-      assert.equal(r.ok,false);assert.equal(r.data?.say,undefined);
+      assert.ok(r.ok);assert.equal(r.data?.source,silent?'narration':'model');
+      assert.equal(r.data?.say,silent?'白芷停了一会儿，没有接话。':deflection);assert.equal(r.data?.cost,0);
     }
-    assert.equal(JSON.stringify(g.w),before);mock.restoreAll();
+    const delivered=g.w.memories.slice(before.memories.length);
+    assert.ok(delivered.some(m=>m.text==='那晚呢？' && m.speaker==='PLAYER'));
+    assert.ok(delivered.every(m=>m.speaker==='PLAYER' || (!silent && m.text===deflection)));
+    assert.deepEqual({...g.w,memories:before.memories,counters:before.counters},before);
+    mock.restoreAll();
   }
 });

@@ -95,7 +95,7 @@ test("未知编号：所有带 NPC 编号的入口都返回失败，不抛异常
   const before = snap(g);
   assert.equal(g.listen(BAD).ok, false);
   assert.equal(g.sever(BAD).ok, false);
-  assert.equal(g.corrupt(BAD, "money").ok, false);
+  assert.equal((await g.corrupt(BAD, "money")).ok, false);
   assert.equal(g.forge(BAD, "x").ok, false);
   assert.equal(g.falseWitness(BAD, "N02", "x").ok, false);
   assert.equal((await g.talk({ target: BAD, kind: "free", text: "x" })).ok, false);

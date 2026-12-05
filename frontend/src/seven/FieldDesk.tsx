@@ -106,6 +106,16 @@ export function FieldDesk({
     );
   return (
     <>
+      {act && (journal||npc||id.startsWith('O')||id==='agenda') && <section className="seven-fieldwork" aria-label="现场事项">
+        {(v.fieldwork??[]).filter(f=>journal || (!f.blocked && f.label && (npc?f.actor===id:!f.actor))).map(f=><details key={f.id} data-field-thread={f.id}>
+          <summary>{f.title} · {f.step}/{f.total}</summary>
+          {f.history.map((entry,i)=><p key={i}>{entry}</p>)}
+          {f.label && <><p>{f.label}{f.blocked?` · ${f.blocked}`:''}</p>
+            {!f.blocked && (journal||f.actor===id||!f.actor) && <>{f.actor && <label>当面怎么说 · {people[f.actor as keyof typeof people]}<textarea rows={2} maxLength={500} value={utterance} onChange={e=>setUtterance(e.target.value)} placeholder={f.label}/></label>}
+            <button onClick={()=>send('fieldwork',{thread:f.id,step:String(f.step),text:utterance})}>{f.actor?'开口商量':'在现场办理'}</button></>}
+            </>}
+        </details>)}
+      </section>}
       {showNotices && (
         <section>
           {v.actions.includes('file_ledger') && <button onClick={() => send('file_ledger', {}, '将书房账本页提交本场集会存查？')}>向集会上交账本页</button>}
@@ -246,7 +256,7 @@ export function FieldDesk({
               const line=utterance.trim() || npc.conversation?.question;
               if(line) { send('conversation',{npc:id,text:line,action:'say'}); setUtterance(''); }
             }}>开口</button>
-            <small>闲聊免费；自己问中线索只计 1 轮。本段调查 {npc.conversation.rounds}/{npc.conversation.limit} 轮。</small>
+            <small>可以请对方核实、引见或约个时间再谈。闲聊免费；自己问中线索只计 1 轮。本段调查 {npc.conversation.rounds}/{npc.conversation.limit} 轮。</small>
             {npc.conversation.offer && (npc.conversation.question ? <small>已看提示：问这条线索需确认花 1 行动，也可以另问。</small>
               : <button onClick={()=>send('conversation',{npc:id,action:'preview',token:npc.conversation!.offer!})}>看看怎么问（看后追问需 1 行动）</button>)}
           </>}
@@ -303,7 +313,7 @@ export function FieldDesk({
                   kind: "ask",
                   buy: true,
                   gift,
-                  text: "你手上有什么消息？",
+                  text: utterance.trim() || "你手上有什么消息？",
                 })
               }
             >
@@ -341,7 +351,7 @@ export function FieldDesk({
                   {options(methods)}
                 </select>
               </label>
-              <button onClick={() => send("corrupt", { npc: id, method })}>
+              <button onClick={() => send("corrupt", { npc: id, method, text:utterance.trim() })}>
                 试着拉拢 · 1 行动
               </button>
             </details>

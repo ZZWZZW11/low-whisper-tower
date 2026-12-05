@@ -8,6 +8,7 @@ import { canAccuseWith, evidenceAgainst, interrogationScore, presentEvidence } f
 import { addPsyche } from "../rules/psyche.ts";
 import { addSusp, questionThreshold } from "../rules/suspicion.ts";
 import { applyVerdict, computeNpcVotes, dismissWithoutMayor, finalizeVote } from "../rules/vote.ts";
+import { current } from './social.ts';
 
 export function isAssemblyDay(ctx: Ctx): boolean {
   return ctx.cfg.world.assemblyDays.includes(ctx.w.day) && ctx.w.slot === "evening";
@@ -52,6 +53,7 @@ function accusations(ctx: Ctx, attendees: readonly NpcId[]): { accuser: Actor; a
     for (const t of [...NPC_IDS, "PLAYER"] as string[]) {
       if (t === acc || (t !== "PLAYER" && !w.npcs[t as NpcId].alive)) continue;
       const s = getSusp(w, acc, t);
+      if(current(ctx,acc,'withhold',t as Actor)) continue;
       if (s < th) continue;
       if (!canAccuseWith(ctx, acc, t)) continue;
       cand.push({ accuser: acc, accused: t as Actor, s, evidence: evidenceAgainst(ctx, acc, t).map((e) => e.id) });

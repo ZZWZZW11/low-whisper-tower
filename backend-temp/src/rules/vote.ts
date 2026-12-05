@@ -6,6 +6,7 @@ import type { Actor, AssemblyVerdict, NpcId, PendingVote } from "../core/types.t
 import { addDanger } from "./town.ts";
 import { addSusp } from "./suspicion.ts";
 import { banishNpc, killNpc } from "./death.ts";
+import { current } from '../engine/social.ts';
 
 type Vote = "赞成" | "反对" | "弃权";
 
@@ -32,7 +33,10 @@ export function computeNpcVotes(ctx: Ctx, accused: Actor, accuser: Actor, attend
       continue;
     }
     let vote: Vote;
-    if (id === accuser) {
+    const decision=current(ctx,id,'withhold',accused)??current(ctx,id,'testify',accused);
+    if(decision && id!==accuser) {
+      vote=decision.kind==='testify'?'赞成':'反对';decision.status='kept';
+    } else if (id === accuser) {
       vote = "赞成";
     } else {
       const adj = Math.trunc((getTrust(w, id, accuser) - getTrust(w, id, accused)) / 2);

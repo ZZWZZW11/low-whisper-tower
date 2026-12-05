@@ -8,8 +8,10 @@ import type { Game } from "../engine/game.ts";
 import { isAssemblyDay } from "../engine/assembly.ts";
 import { NPC_IDS } from "../core/types.ts";
 import type { LocId, NpcId } from "../core/types.ts";
+import { fieldView } from '../engine/threads/fieldwork.ts';
 
 export interface PlayerView {
+  fieldwork:ReturnType<typeof fieldView>;
   version: number;
   time: { day: number; slot: string; slotName: string };
   phase: string;
@@ -53,6 +55,7 @@ export function playerView(g: Game): PlayerView {
   }
   const pending = w.assembly?.pending;
   const view: PlayerView = {
+    fieldwork:fieldView(g.ctx),
     version: w.stateVersion,
     time: { day: w.day, slot: w.slot, slotName: SLOT_NAME[w.slot] ?? w.slot },
     phase: w.phase,

@@ -28,10 +28,11 @@ export function knowsWeakness(ctx: Ctx, id: NpcId): boolean {
   return ctx.w.flags[`weak:${id}`] === true;
 }
 
-export function corrupt(ctx: Ctx, id: NpcId, method: Method): ActResult {
+export function recruitmentBlock(ctx: Ctx, id: NpcId, method: Method): ActResult|undefined {
   const { w, cfg } = ctx;
   const c = cfg.p.corruption;
   if (!c.enabled) return fail("这里没有这条路");
+  if(id==='N06'&&w.flags['independent:N06'])return fail('这份约定止于引路，他没有答应效忠。');
   const n = w.npcs[id];
   const nc = cfg.npcById[id]!;
   if (!npcsHere(ctx).includes(id)) return fail("他不在这里");
@@ -42,8 +43,7 @@ export function corrupt(ctx: Ctx, id: NpcId, method: Method): ActResult {
   if (n.corruption >= 2) return fail(`${nc.name}已经是你的人了`);
   if (n.corruptionMethods.includes(method)) return fail("同一种手段不能算两次，换一种");
   if (n.corruptionMethods.length === 0 && FITTING[id] !== method) return fail(`${nc.name}对${METHOD_NAMES[method]}不为所动，要先投其所好`);
-  if (!spendAp(ctx, c.apCost as number)) return fail("行动点不足");
-  return grant(ctx, id, method);
+  if (w.player.ap<c.apCost) return fail("行动点不足");
 }
 
 /** 记一次有效拉拢并升级。钥匙交给阿朔（办成一件事）也走这里。调用方负责扣 AP。 */

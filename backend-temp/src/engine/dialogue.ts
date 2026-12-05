@@ -12,7 +12,7 @@ import { addSusp } from "../rules/suspicion.ts";
 import { addDanger } from "../rules/town.ts";
 import { done, fail, spendAp } from "./actions.ts";
 import type { ActResult } from "./actions.ts";
-import { proposeSpeech, commitSpeech, unavailable } from './conversation.ts';
+import { proposeSpeech, commitSpeech, finishDeflection } from './conversation.ts';
 import { hearersOfPlayer, npcsHere, walkTo } from "./scene.ts";
 
 export const DIALOGUE_KINDS = ["ask", "probe", "lie", "threat", "friendly", "promise", "help", "soothe", "free"] as const;
@@ -50,8 +50,8 @@ export async function talk(ctx: Ctx, rt: AgentRuntime, t: TalkInput): Promise<Ac
   const goods = t.buy && t.gift && id === 'N05' ? cfg.content.trade.find(x => !w.evidence.some(e => e.clueId === x.id && e.knownBy.includes('PLAYER'))) : undefined;
   const speech = await proposeSpeech(ctx,rt,id,text,{intent:t.kind,about:t.about,gift:t.gift,
     shown:t.evidenceId ? w.evidence.find(e=>e.id===t.evidenceId)?.text : undefined,
-    purchase:t.buy ? {available:!!goods,goods:goods?.text} : undefined});
-  if (!speech) return fail(unavailable);
+    purchase:t.buy ? {available:!!goods,goods:w.flags['order:waiting']?'密封交给白芷，不得向付款人透露内容':goods?.text} : undefined});
+  if (speech.recovery) return finishDeflection(ctx,id,text,speech);
   spendAp(ctx,cfg.p.actionsCost.talk);
   w.player.talksThisSlot[id] = used + 1;
   walkTo(ctx,id);
@@ -116,7 +116,7 @@ export async function talk(ctx: Ctx, rt: AgentRuntime, t: TalkInput): Promise<Ac
   }
 
   if (t.gift) w.npcs[id].bondGiven += 1;
-  if (t.buy) {
+  if (t.buy && speech.social?.kind==='trade') {
     const r = buyInfo(ctx, id, !!t.gift);
     if (r) notes.push(r);
   }
@@ -129,25 +129,27 @@ export async function talk(ctx: Ctx, rt: AgentRuntime, t: TalkInput): Promise<Ac
  * 买消息（规则书 12.3 E02）：只有柳三娘卖。要付出价值（gift），从消息库里给玩家一条他还没有的新主张。
  * 成交一次计 1，同一时段最多计 1。买到的人证 / 传闻成为玩家的证据，同时写进线索簿。
  */
-function buyInfo(ctx: Ctx, id: NpcId, paid: boolean): string {
+export function buyInfo(ctx: Ctx, id: NpcId, paid: boolean): string {
   const { w, cfg } = ctx;
   if (id !== "N05") return "他不卖消息";
   if (!paid) return "未付价码，交易未完成。";
-  const have = new Set(w.evidence.filter((e) => e.knownBy.includes("PLAYER")).map((e) => e.clueId));
+  const have = new Set(w.evidence.filter((e) => e.knownBy.includes("PLAYER")||e.id===w.flags['order:evidence']).map((e) => e.clueId));
   const next = cfg.content.trade.find((x) => !have.has(x.id));
   if (!next) return "没有可交易的新消息。";
   // 不在场类（alibi）为被指对象开脱，指控类加压。T01 同时推翻戚守「我巡过夜」的说法。
+  const sealed=!!w.flags['order:waiting'];
   const ev = newEvidence(ctx, {
-    kind: next.kind, text: next.text, pointsTo: next.subject, origin: "N05", foundBy: "PLAYER", location: "L3",
-    knownBy: ["N05", "PLAYER"], clueId: next.id, ...(next.topic ? { topic: next.topic } : {}),
+    kind: next.kind, text: next.text, pointsTo: next.subject, origin: "N05", foundBy: sealed?'N05':'PLAYER', location: "L3",
+    knownBy: sealed?['N05']:["N05", "PLAYER"], clueId: next.id, ...(next.topic ? { topic: next.topic } : {}),
     ...(next.refutes ? { refutes: next.refutes } : {}), ...(next.claimKind === "alibi" ? { exculpates: true } : {}),
   });
-  addClue(w, next.text, "某人说");
+  if(sealed){w.flags['order:paid']=true;w.flags['order:evidence']=ev.id;delete w.flags['order:waiting'];}
+  addClue(w, sealed?'已付款，取得一封交给白芷的密信。':next.text, "某人说");
   if (!w.player.purchasedThisSlot["N05"]) {
     w.player.purchasedThisSlot["N05"] = true;
     w.player.purchases["N05"] = (w.player.purchases["N05"] ?? 0) + 1;
   }
-  return `买到一条消息：${next.text}（证据 ${ev.id}，累计成交 ${w.player.purchases["N05"]} 次）`;
+  return `买到一条消息：${sealed?'收信人：白芷（密封）':next.text}（累计成交 ${w.player.purchases["N05"]} 次）`;
 }
 
 function defaultText(ctx: Ctx, t: TalkInput): string {

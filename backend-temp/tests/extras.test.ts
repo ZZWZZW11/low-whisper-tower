@@ -73,21 +73,21 @@ test("回声：余音 1，冷却 1 天；下一段由信任玩家的在场 NPC �
 test("腐化：先知软肋、先投其所好；第二种手段升到 2 级；不可腐化者拒绝", async () => {
   const g = await Game.start({ root, seed: 1 });
   await g.chooseLocation("L3");
-  assert.equal(g.corrupt("N05", "money").ok, false, "还不知道软肋");
+  assert.equal((await g.corrupt("N05", "money")).ok, false, "还不知道软肋");
   useModel(g);
   await g.talk({ target: "N05", kind: "ask", text: "最近有什么消息？" });
-  assert.equal(g.corrupt("N05", "promise").ok, false, "首次必须是对口手段（柳三娘要钱）");
-  const r1 = g.corrupt("N05", "money");
+  assert.equal((await g.corrupt("N05", "promise")).ok, false, "首次必须是对口手段（柳三娘要钱）");
+  const r1 = await g.corrupt("N05", "money");
   assert.equal(r1.ok, true, r1.msg);
   assert.equal(g.w.npcs.N05.corruption, 1);
-  const r2 = g.corrupt("N05", "info");
+  const r2 = await g.corrupt("N05", "info");
   assert.equal(r2.ok, true, r2.msg);
   assert.equal(g.w.npcs.N05.corruption, 2);
-  assert.equal(g.corrupt("N05", "deed").ok, false, "已是 2 级");
+  assert.equal((await g.corrupt("N05", "deed")).ok, false, "已是 2 级");
   const g2 = await Game.start({ root, seed: 1 });
   await g2.chooseLocation("L5");
   g2.w.flags["weak:N01"] = true; g2.w.npcs.N01.location = "L5";
-  assert.equal(g2.corrupt("N01", "money").ok, false, "沈砚庭不可腐化");
+  assert.equal((await g2.corrupt("N01", "money")).ok, false, "沈砚庭不可腐化");
 });
 
 test("腐化：2 级者作伪证，强度 15；暴露时危险值 +10 并生成强度 12 的指向玩家人证", async () => {
@@ -95,7 +95,7 @@ test("腐化：2 级者作伪证，强度 15；暴露时危险值 +10 并生成�
   useModel(g);
   await g.chooseLocation("L3");
   await g.talk({ target: "N05", kind: "ask", text: "最近有什么消息？" });
-  g.corrupt("N05", "money"); // 1 AP
+  await g.corrupt("N05", "money"); // 1 AP
   g.w.player.ap = 3;
   g.w.npcs.N05.corruptionMethods.push("info"); g.w.npcs.N05.corruption = 2;
   const fw = g.falseWitness("N05", "N04", "戚守那夜不在岗");

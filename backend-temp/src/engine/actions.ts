@@ -12,6 +12,7 @@ import { addDanger } from "../rules/town.ts";
 import { bubbleAt } from "./bubble.ts";
 import { distTo, inTown, npcsHere, watchersOfPlayer } from "./scene.ts";
 import { grant } from "./corrupt.ts";
+import { ledgerAccess, current } from './social.ts';
 
 export interface ActResult {
   ok: boolean;
@@ -78,19 +79,21 @@ export function search(ctx: Ctx, objId: string): ActResult {
   const cost = obj.searchCost ?? cfg.p.actionsCost.search;
   if (w.player.ap < cost) return fail("行动点不足");
   const watchers = watchersOfPlayer(ctx).filter((id) => distTo(ctx, id) <= 3);
-  if (objId === "O07" && w.npcs.N01.alive && w.npcs.N01.location === "L5") {
+  const authorized=objId==='O07' ? ledgerAccess(ctx):undefined;
+  if (!authorized && objId === "O07" && w.npcs.N01.alive && w.npcs.N01.location === "L5") {
     spendAp(ctx, cost);
     addDanger(ctx, cfg.p.danger.searchOrForgeFail as number, "搜查账本失败");
     return fail("沈砚庭在场，你没能翻动账本");
   }
   spendAp(ctx, cost);
-  if (watchers.length > 0) {
+  if (!authorized && watchers.length > 0) {
     suspiciousSeen(ctx, cfg.p.exposure.searchSeen as number, "搜查");
     addDanger(ctx, cfg.p.danger.searchOrForgeFail as number, "搜查被撞见");
     return fail(`有人盯着你（${watchers.map((i) => cfg.npcById[i]?.name).join("、")}），搜查被打断`);
   }
   const clue = cfg.content.clues.find((k) => k.loc === loc && k.when === `search:${objId}` && w.clueState[k.id] === "present");
   if (!clue) return done("你翻了翻，没有新的发现。");
+  if(authorized) current(ctx,authorized,'ledger')!.status='kept';
   w.clueState[clue.id] = "found";
   const ev = newEvidence(ctx, {
     kind: clue.kind as "physical" | "witness" | "hearsay", text: clue.text, pointsTo: clue.pointsTo, origin: "PLAYER",

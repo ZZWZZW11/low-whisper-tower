@@ -4,6 +4,7 @@ import { aliveNpcs, getSusp } from "../core/state.ts";
 import type { LocId, NpcId, Slot } from "../core/types.ts";
 import { NPC_IDS } from "../core/types.ts";
 import { questionThreshold } from "../rules/suspicion.ts";
+import { current, settlementChoices } from './social.ts';
 
 export const RESIDENT: Partial<Record<LocId, NpcId[]>> = { L2: ["N03"], L5: ["N01"] };
 
@@ -69,6 +70,11 @@ export function placeNpcs(ctx: Ctx): void {
       } else if (publicEvent && w.slot === "morning" && (id === "N01" || id === "N02")) {
         loc = "L1"; why = "公职：出了人命，去广场";
       }
+    }
+    if(!why.startsWith('自保')) {
+      const visit=[...settlementChoices(ctx,id,'verify'),...settlementChoices(ctx,id,'introduce')][0];
+      if(visit && visit.target!=='PLAYER') {loc=scheduleLoc(ctx,visit.target,w.day,w.slot);why='赴约核实';}
+      else if(id==='N02' && current(ctx,id,'ledger') && w.slot!=='evening') {loc='L5';why='陪同查账';}
     }
     if (!locIsOpen(ctx, loc)) { loc = base; why = "日程（改道地点关闭）"; }
     if (!locIsOpen(ctx, loc)) loc = "L1";

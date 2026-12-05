@@ -82,7 +82,7 @@ export function learnConfession(ctx: Ctx): void {
 
 function attackRate(ctx: Ctx, loc: LocId): number {
   const n = ctx.cfg.p.night;
-  const watchman = ctx.w.npcs.N04.alive && ctx.w.npcs.N04.location === loc;
+  const watchman = !ctx.w.flags.offWatch && ctx.w.npcs.N04.alive && ctx.w.npcs.N04.location === loc;
   return Math.max(n.rateFloor, n.attackRate - (watchman ? n.watchmanPenalty : 0));
 }
 
@@ -90,6 +90,20 @@ function attackRate(ctx: Ctx, loc: LocId): number {
 export function nightAttacks(ctx: Ctx): void {
   const { w, cfg, rng } = ctx;
   const n = cfg.p.night;
+  // Both residents committed while alive. Resolve reciprocal choices as one
+  // event before testing either participant's survival or checking an ending.
+  const remaining=aliveNpcs(w);
+  if(remaining.length===2) {
+    const [a,b]=remaining as [NpcId,NpcId];
+    const ca=w.npcs[a].social?.findLast(p=>p.kind==='confront'&&p.target===b&&p.day===w.day&&p.status==='pending');
+    const cb=w.npcs[b].social?.findLast(p=>p.kind==='confront'&&p.target===a&&p.day===w.day&&p.status==='pending');
+    const loc=w.npcs[a].location;
+    if(ca && cb && loc && loc===w.npcs[b].location) {
+      ca.status=cb.status='kept';
+      for(const [actor,victim] of [[a,b],[b,a]] as const) killNpc(ctx,{actor,victim,location:loc,source:'镇民',actionId:'MUTUAL',result:'同时对峙',text:`${cfg.npcById[victim]!.name}在双方都没有退让的对峙中倒下`,playerPresent:w.player.location===loc});
+      return;
+    }
+  }
   type Plan = { by: NpcId; target: NpcId | "PLAYER"; s: number };
   const plans: Plan[] = [];
   for (const id of aliveNpcs(w)) {
@@ -98,6 +112,7 @@ export function nightAttacks(ctx: Ctx): void {
     let best: { t: NpcId | "PLAYER"; s: number } | null = null;
     for (const t of [...NPC_IDS, "PLAYER"] as (NpcId | "PLAYER")[]) {
       if (t === id) continue;
+      if(t==='PLAYER' && me.social?.some(p=>p.kind==='truce' && p.status==='pending' && p.day===w.day)) continue;
       if (t !== "PLAYER" && !w.npcs[t].alive) continue;
       const tl = t === "PLAYER" ? w.player.location : w.npcs[t].location;
       if (tl !== me.location) continue;
