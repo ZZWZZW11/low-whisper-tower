@@ -1,7 +1,15 @@
 // Ambient geometry is measured in world pixels; it never writes to ground, solid or the save.
 import { TILE as T, type MapDef, type Face, type Point } from "./world.ts";
 
+import { BEAM_PAD, BEAM_Y, HEARTH_RX, HEARTH_RY, hearth, roomWindows } from "./daylight.ts";
+import { windAt, wrap as mod } from "./weather.ts";
+
+// Match the existing street prop (32×32 plus foliage) and forest plate in paint.ts.
+export const streetPineSize = { w: 46, h: 57 } as const;
+export const forestPineSize = { w: 28, h: 34 } as const;
 export type Motif =
+  | "pine"
+  | "forestPine"
   | "flag"
   | "flower"
   | "fronds"
@@ -33,6 +41,12 @@ export type Anchor = {
   seed: number;
 };
 const groundDepth = -999;
+// Retain the original town painting's deterministic distribution of forest and ground detail.
+export function fieldNoise(x: number, y: number) {
+  let n = Math.imul(x + 871, 374761393) + Math.imul(y + 231, 668265263);
+  n = Math.imul(n ^ (n >>> 13), 1274126177);
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+}
 function hash(x: number, y: number) {
   const n = Math.imul(x + 17, 374761393) ^ Math.imul(y + 43, 668265263);
   return (Math.imul(n ^ (n >>> 13), 1274126177) >>> 0) / 4294967296;
@@ -48,6 +62,9 @@ export function anchors(m: MapDef): Anchor[] {
       h = p.h * T,
       z = y + h - 1.5;
     switch (p.kind) {
+      case "pine":
+        add("pine", x - 7, y - 25, y + h - 2);
+        break;
       case "bunting":
         add("flag", x + 3, y - 18, z);
         break;
@@ -63,10 +80,12 @@ export function anchors(m: MapDef): Anchor[] {
       case "well":
         add("ring", x + 6, y + 9, z);
         break;
-      case "fire":
+      case "fire": {
+        const l = hearth(p);
         add("fire", x + 8, y + 6, z);
-        add("glow", x + 2, y + h - 3);
+        add("glow", l.gx - HEARTH_RX, l.gy - HEARTH_RY);
         break;
+      }
       case "bar":
         add("steam", x + Math.floor(w * 0.7) - 4, y - 17, z);
         break;
@@ -87,6 +106,11 @@ export function anchors(m: MapDef): Anchor[] {
     }
   }
   if (m.id === "town") {
+    // The distant belt stays behind buildings and underneath the existing weather layer.
+    for (let y = 1; y < m.h; y += 2)
+      for (let x = 0; x < m.w - 1; x += 2)
+        if (m.ground[y * m.w + x] === "forest" && fieldNoise(x, y) > 0.23)
+          add("forestPine", x * T, y * T - 10, -999.9 + y / m.h * .05);
     let foam: Point | undefined,
       nearest = Infinity;
     const mill = m.props.find((p) => p.kind === "mill")!;
@@ -113,11 +137,10 @@ export function anchors(m: MapDef): Anchor[] {
     const bed = m.props.find((p) => p.kind === "planter" && p.x === 37)!;
     add("butterfly", bed.x * T + 6, bed.y * T - 5, (bed.y + 1) * T);
   } else {
-    for (let x = 3; x < m.w - 3; x += 7) {
-      if (m.id === "hall" || m.id === "watch")
-        add(m.id === "hall" ? "sun" : "barsLight", x * T, 32);
+    for (const x of roomWindows(m)) {
+      add(m.id === "watch" ? "barsLight" : "sun", x - BEAM_PAD, BEAM_Y);
       if (m.id === "herbs" || m.id === "mill")
-        add(m.id === "mill" ? "flour" : "mote", x * T, 32, 67);
+        add(m.id === "mill" ? "flour" : "mote", x, BEAM_Y, 67);
     }
     if (m.id === "herbs") {
       add("grass", 4 * T, 5 * T);
@@ -127,17 +150,17 @@ export function anchors(m: MapDef): Anchor[] {
   }
   return out;
 }
-export const mod = (x: number, n: number) => ((x % n) + n) % n;
-export function gust(time: number, x: number) {
-  // Alternating ten- and thirteen-second fronts travel inland from the western bank.
-  const a = mod(time - x * 0.003, 23),
-    phase = a < 10 ? a / 10 : (a - 10) / 13;
-  return Math.sin(Math.PI * phase) ** 4;
+// Neutral, three eastward bends and three westward bends. Grass and flags feel the same front.
+export function pinePose(t: number, x: number, wind: number, reach = 3) {
+  const bend = Math.round(reach * (.29 + .71 * wind) * Math.sin(t * 1.45 - x * .006));
+  return bend < 0 ? 3 - bend : bend;
 }
-export function pose(a: Anchor, t: number, still: boolean) {
+export function pose(a: Anchor, t: number, still: boolean, wind?: number) {
   if (still) return 0;
   const phase = a.seed * 6.28;
   switch (a.kind) {
+    case "pine": case "forestPine":
+      return pinePose(t, a.x, wind ?? windAt("morning", t, a.x, a.y), a.kind === "pine" ? 3 : 1);
     case "flag":
     case "fronds":
     case "flower":
@@ -146,7 +169,7 @@ export function pose(a: Anchor, t: number, still: boolean) {
     case "herbs":
       return Math.min(
         7,
-        Math.floor(gust(t, a.x) * (5.4 + 2.5 * Math.sin(t * 2 + phase))),
+        Math.floor((wind ?? windAt("morning", t, a.x, a.y)) * (6.5 + 1.35 * Math.sin(t * 2 + phase))),
       );
     case "paper":
       return Math.max(
@@ -155,7 +178,7 @@ export function pose(a: Anchor, t: number, still: boolean) {
       );
     case "sun":
     case "barsLight":
-      return Math.round(3.5 + 3.5 * Math.sin(t * 0.55 - a.x * 0.012));
+      return 0; // Static window geometry; the facade's incident light sets its opacity.
     case "ring":
       return Math.min(7, Math.floor(mod(t + phase, 5) * 4));
     case "foam":

@@ -1,5 +1,9 @@
-import type { Motif } from "./ambientModel";
-const sizes: Record<Motif, [number, number]> = {
+import { forestPineSize, streetPineSize, type Motif } from "./ambientModel";
+import { pineStrip } from "./pineArt";
+import { daylight, BEAM_PAD, BEAM_Y, HEARTH_RX, HEARTH_RY, type Daypart } from "./daylight";
+import { falloff, gradeSprite, windowBeam } from "./lightArt";
+const beamSize: [number, number] = [BEAM_PAD + daylight.afternoon.beamSlant + 29, daylight.afternoon.beamLength];
+const sizes: Record<Exclude<Motif, "pine" | "forestPine">, [number, number]> = {
   flag: [19, 17],
   flower: [32, 14],
   fronds: [32, 16],
@@ -9,12 +13,12 @@ const sizes: Record<Motif, [number, number]> = {
   foam: [16, 10],
   ring: [21, 9],
   fire: [32, 20],
-  glow: [45, 15],
+  glow: [2 * HEARTH_RX + 1, 2 * HEARTH_RY + 1],
   steam: [10, 19],
   herbs: [22, 22],
   paper: [10, 8],
-  sun: [46, 35],
-  barsLight: [46, 35],
+  sun: beamSize,
+  barsLight: beamSize,
   mote: [46, 35],
   flour: [46, 35],
   wet: [24, 12],
@@ -25,10 +29,14 @@ const sizes: Record<Motif, [number, number]> = {
   bent: [12, 10],
 };
 // Each strip is painted once. No filter, vector stroke, or fractional translation at runtime.
-export function filmstrip(kind: Motif) {
-  const [w, h] = sizes[kind],
+export function filmstrip(kind: Motif, part: Daypart) {
+  if (kind === "pine" || kind === "forestPine") {
+    const { w, h } = kind === "pine" ? streetPineSize : forestPineSize;
+    return pineStrip(w, h, part);
+  }
+  const [w, h] = sizes[kind], count = kind === "sun" || kind === "barsLight" ? 1 : 8,
     sheet = document.createElement("canvas");
-  sheet.width = 8 * w;
+  sheet.width = count * w;
   sheet.height = h;
   const g = sheet.getContext("2d")!;
   const dot = (x: number, y: number, ww: number, hh: number, c: string) => {
@@ -40,7 +48,7 @@ export function filmstrip(kind: Motif) {
     for (let k = 0; k <= n; k++)
       dot(x + ((u - x) * k) / n, y + ((v - y) * k) / n, 1, 1, c);
   };
-  for (let f = 0; f < 8; f++) {
+  for (let f = 0; f < count; f++) {
     g.save();
     g.translate(f * w, 0);
     g.beginPath();
@@ -165,14 +173,7 @@ export function filmstrip(kind: Motif) {
         }
         break;
       case "glow":
-        for (let j = 0; j < 7; j++)
-          dot(
-            2 + j,
-            1 + j * 2,
-            w - 4 - j * 2,
-            2,
-            `rgba(236,165,85,${(0.12 + 0.024 * wave) * (1 - j / 8)})`,
-          );
+        falloff(g, HEARTH_RX, HEARTH_RY, HEARTH_RX, HEARTH_RY, daylight[part].fire * (0.94 + 0.06 * wave), "#efa15e");
         break;
       case "steam":
         for (let i = 0; i < 2; i++)
@@ -209,13 +210,8 @@ export function filmstrip(kind: Motif) {
         break;
       case "sun":
       case "barsLight":
-        for (let j = 0; j < 34; j++) {
-          const x = 1 + Math.round(j * 0.65);
-          dot(x, j, 21, 1, `rgba(241,222,166,${0.075 + f * 0.009})`);
-          if (kind === "barsLight")
-            for (let k = 4; k < 20; k += 7)
-              dot(x + k, j, 2, 1, `rgba(106,112,102,${0.06 + f * 0.005})`);
-        }
+        g.translate(0, -BEAM_Y);
+        windowBeam(g, part, BEAM_PAD, kind === "barsLight");
         break;
       case "mote":
       case "flour":
@@ -278,5 +274,7 @@ export function filmstrip(kind: Motif) {
     }
     g.restore();
   }
-  return { sheet, w, h };
+  if (kind !== "fire" && kind !== "glow" && kind !== "sun" && kind !== "barsLight")
+    gradeSprite(sheet, part);
+  return { sheet, w, h, count };
 }

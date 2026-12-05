@@ -6,6 +6,13 @@ import {
   type Place,
   type Prop,
 } from "./world";
+import { daylight, facadeLights, facadePanes, lampsOf, postsOf, roomWindows, streetLamp, type Daypart } from "./daylight";
+import { fixture, lightPool, pigment } from "./lightArt";
+import { CLOUD_H, CLOUD_W, cloudScroll, directLight, skies, windAt, wrap, type WeatherClock } from "./weather";
+import { cloudBank, drawCast, luminary, mist, pineLight, PLAZA_X, PLAZA_Y, skyClouds, type Caster } from "./weatherArt";
+import { dial, handAngles, handMount, STOPPED_MINUTE, type RoamClock } from "./roamClock";
+import { fieldNoise as noise, pinePose } from "./ambientModel";
+import { pineStrip } from "./pineArt";
 // All pigments, building silhouettes and low-resolution textures are drawn locally.
 type G = CanvasRenderingContext2D;
 const ink = "#323c3b",
@@ -15,18 +22,21 @@ const ink = "#323c3b",
   paper = "#e3d4ad",
   slate = "#415865",
   patina = "#728d89";
-function cv(w: number, h: number) {
+const tones = new WeakMap<G, Daypart>();
+const color = (g: G, c: string) => pigment(tones.get(g) ?? "morning", c);
+function cv(w: number, h: number, part: Daypart = "morning") {
   const c = document.createElement("canvas");
   c.width = w;
   c.height = h;
+  tones.set(c.getContext("2d")!, part);
   return c;
 }
 function r(g: G, x: number, y: number, w: number, h: number, c: string) {
-  g.fillStyle = c;
+  g.fillStyle = color(g, c);
   g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
 }
 function poly(g: G, c: string, ...pts: number[]) {
-  g.fillStyle = c;
+  g.fillStyle = color(g, c);
   g.beginPath();
   g.moveTo(pts[0], pts[1]);
   for (let i = 2; i < pts.length; i += 2) g.lineTo(pts[i], pts[i + 1]);
@@ -53,11 +63,6 @@ function oval(g: G, x: number, y: number, rx: number, ry: number, c: string) {
     const k = Math.round(rx * Math.sqrt(Math.max(0, 1 - (j * j) / (ry * ry))));
     r(g, x - k, y + j, k * 2 + 1, 1, c);
   }
-}
-function noise(x: number, y: number) {
-  let n = Math.imul(x + 871, 374761393) + Math.imul(y + 231, 668265263);
-  n = Math.imul(n ^ (n >>> 13), 1274126177);
-  return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
 }
 function panel(
   g: G,
@@ -93,7 +98,7 @@ function sign(g: G, x: number, y: number, s: string, light = false) {
     light ? "#f1dcab" : "#9c9b78",
     timber,
   );
-  g.fillStyle = light ? timber : "#f4dda5";
+  g.fillStyle = color(g, light ? timber : "#f4dda5");
   g.textAlign = "center";
   g.fillText(s, x, y + 12);
 }
@@ -160,7 +165,7 @@ function roof(
 const blueRoof = ["#354950", "#506876", "#79908e"],
   redRoof = ["#513e39", "#825942", "#ab7955"],
   greenRoof = ["#364b48", "#526b60", "#7d9080"];
-export function hands(g: G, x: number, y: number, rad: number) {
+function clockFace(g: G, x: number, y: number, rad: number) {
   oval(g, x, y, rad + 2, rad + 2, ink);
   oval(g, x, y, rad, rad, "#b9955f");
   oval(g, x, y, rad - 2, rad - 2, "#e6d6a7");
@@ -175,27 +180,28 @@ export function hands(g: G, x: number, y: number, rad: number) {
       "#6a6556",
     );
   }
-  for (const [ang, l] of [
-    [96, rad * 0.49],
-    [72, rad * 0.76],
-  ]) {
-    const t = (ang * Math.PI) / 180;
-    line(
-      g,
-      x,
-      y,
-      Math.round(x + Math.sin(t) * l),
-      Math.round(y - Math.cos(t) * l),
-      ink,
-      2,
-    );
+}
+// Kept independent of the stonework: the investigation can explicitly display the stopped dial.
+export function hands(g: G, x: number, y: number, rad: number, minute = STOPPED_MINUTE) {
+  const angles = handAngles(minute);
+  for (const [angle, length, thick, color] of [
+    [angles.hour, rad * .49, 2, ink], [angles.minute, rad * .78, 1, "#4f493a"],
+  ] as const) {
+    line(g, x, y, Math.round(x + Math.sin(angle) * length), Math.round(y - Math.cos(angle) * length), color, thick);
   }
-  r(g, x - 1, y - 1, 4, 3, "#956843");
+  r(g, x - 1, y - 1, 3, 3, "#87643f");
+  r(g, x, y, 1, 1, "#e2c28d");
+}
+// One small mutable map texture; advancing a minute never creates or rebuilds a map plate.
+export function paintHands(g: G, part: Daypart, minute: number) {
+  tones.set(g, part);
+  g.clearRect(0, 0, 2 * dial.r, 2 * dial.r);
+  hands(g, dial.r, dial.r, dial.r, minute);
 }
 function tower(g: G, x: number, y: number, w: number, h: number) {
   g.save();
   g.translate(x, y);
-  g.scale(w / 112, h / 144);
+  g.scale(w / dial.towerW, h / dial.towerH);
   r(g, 17, 130, 81, 12, "#676b63");
   r(g, 11, 137, 91, 6, "#a29b82");
   r(g, 7, 141, 99, 3, "#686d64");
@@ -217,7 +223,7 @@ function tower(g: G, x: number, y: number, w: number, h: number) {
     r(g, xx + 2, 43, 2, 18, "#586961");
   }
   roof(g, 16, 61, 80, 8, blueRoof);
-  hands(g, 55, 86, 16);
+  clockFace(g, dial.x, dial.y, dial.r);
   roof(g, 9, 32, 94, 13, blueRoof);
   poly(g, "#40565a", 17, 32, 55, 7, 95, 32);
   poly(g, "#6b807b", 17, 32, 55, 7, 48, 32);
@@ -275,31 +281,15 @@ function house(
       r(g, x + 7 + k * 5, boxY, 4, 6, k % 2 ? patina : "#bdc2a3");
   }
   const postW = 3;
-  const posts = Array.from({ length: 5 }, (_, i) =>
-    Math.round(x + 8 + ((w - 16 - postW) * i) / 4),
-  );
+  const posts = postsOf(x, w);
   const postH = yy - Math.round(wy); // Reach the foundation, including on short title silhouettes.
   for (const xx of posts) {
     r(g, xx, wy, postW, postH, beam);
     r(g, xx, wy, 1, postH, honey);
   }
   // Use the two outer bays; leave the middle bays for the entrance.
-  for (const i of [0, 3]) {
-    const left = posts[i] + postW,
-      gap = posts[i + 1] - left,
-      sill = gap < 13 ? 1 : 2,
-      // Leave a pixel of wall between each sill end and the adjacent post.
-      frameW = Math.min(24, Math.round(w * 0.16), gap - 2 * (sill + 1));
-    windowBox(
-      g,
-      left + Math.round((gap - frameW) / 2),
-      wy + Math.min(13, h * 0.12),
-      frameW,
-      Math.min(17, Math.round(h * 0.2)),
-      id === "inn",
-      id === "watch",
-      sill,
-    );
+  for (const pane of facadePanes(x, y, w, h)) {
+    windowBox(g, pane.x, pane.y, pane.w, pane.h, id === "inn", id === "watch", pane.sill);
   }
   const roofColors =
     id === "inn" || id === "mill"
@@ -326,38 +316,9 @@ function house(
     r(g, x + w + 2, wy + 7, 2, 8, "#e3c989");
   }
 }
-function pine(g: G, x: number, y: number, w: number, h: number, breeze = 0) {
-  const cx = x + w / 2,
-    trunkW = Math.max(3, Math.round(w * 0.1)),
-    // The lowest bough ends at 80% of the height. Start behind it, not below it.
-    trunkTop = Math.floor(y + h * 0.8) - 2;
-  r(g, cx - trunkW / 2, trunkTop, trunkW, Math.round(y + h) - trunkTop, timber);
-  for (let k = 2; k >= 0; k--) {
-    const top = y + k * h * 0.16,
-      half = w * (0.28 + k * 0.09),
-      tip = cx + Math.round(breeze * (1 - k / 3));
-    poly(
-      g,
-      k === 2 ? "#465b50" : "#526b5b",
-      tip,
-      top,
-      cx + half,
-      top + h * 0.48,
-      cx - half,
-      top + h * 0.48,
-    );
-    poly(
-      g,
-      k === 2 ? "#637963" : "#74866e",
-      tip,
-      top,
-      cx - 2,
-      top + h * 0.34,
-      cx - half,
-      top + h * 0.48,
-    );
-    r(g, cx - half, top + h * 0.48, half * 0.55, 2, "#87937a");
-  }
+function titlePine(g: G, x: number, y: number, w: number, h: number, part: Daypart, frame: number) {
+  const { sheet } = pineStrip(w, h, part);
+  g.drawImage(sheet, frame * w, 0, w, h, Math.round(x), Math.round(y), w, h);
 }
 function wheel(g: G, x: number, y: number, rad: number, angle: number) {
   oval(g, x, y, rad, rad, "#493f36");
@@ -373,9 +334,6 @@ function wheel(g: G, x: number, y: number, rad: number, angle: number) {
   }
   oval(g, x, y, 4, 4, timber);
   r(g, x - 1, y - 1, 2, 2, honey);
-}
-function treeProp(p: Prop) {
-  return p.kind === "pine";
 }
 const floors: Record<Ground, string> = {
   forest: "#73846c",
@@ -481,10 +439,6 @@ function item(g: G, p: Prop, m: MapDef) {
   }
   if (k === "tower") {
     tower(g, x, y, w, h);
-    return;
-  }
-  if (treeProp(p)) {
-    pine(g, x - 7, y - 25, w + 14, h + 25);
     return;
   }
   // Furniture shadows are part of the object sprite; its foot rectangle remains the collision source.
@@ -712,13 +666,13 @@ export type Plate = {
   y: number;
   depth: number;
 };
-export function layers(id: Place) {
+export function layers(id: Place, part: Daypart, lamps = lampsOf(maps[id])) {
   const m = maps[id],
-    base = cv(m.w * 16, m.h * 16),
+    base = cv(m.w * 16, m.h * 16, part),
     g = base.getContext("2d")!;
   ground(g, m);
   if (id === "town") {
-    // A worn paving border, the tower's morning shadow and shallow stage steps belong to the ground plane.
+    // Only permanent paving and stage steps go in the cached terrain.
     for (let j = 15; j < 29; j++) {
       r(g, 34 * 16, j * 16, 2, 16, "#909e91");
       r(g, 56 * 16 - 2, j * 16, 2, 16, "#909e91");
@@ -729,21 +683,6 @@ export function layers(id: Place) {
         r(g, i * 16, yy * 16 + 1, 15, 1, "#8e9b90");
       }
     }
-    g.save();
-    g.globalAlpha = 0.16;
-    poly(
-      g,
-      slate,
-      41 * 16 + 7,
-      17 * 16,
-      48 * 16,
-      17 * 16,
-      47 * 16,
-      18 * 16 + 4,
-      40 * 16 + 8,
-      18 * 16 + 4,
-    );
-    g.restore();
     for (let k = 0; k < 3; k++) {
       r(
         g,
@@ -764,22 +703,6 @@ export function layers(id: Place) {
     for (let i = -2; i <= 2; i++) {
       r(g, cx - 3 + Math.abs(i), cy + i, 6 - Math.abs(i) * 2, 1, "#839488");
     }
-    for (let y = 1; y < m.h; y += 2)
-      for (let x = 0; x < m.w - 1; x += 2)
-        if (m.ground[y * m.w + x] === "forest" && noise(x, y) > 0.23)
-          pine(g, x * 16, y * 16 - 10, 28, 34);
-    // Rushes on the riverbank and low bands of mist on the water, not over the road.
-    for (let j = 0; j < m.h; j++)
-      for (let i = 0; i < 15; i++) {
-        const t = m.ground[j * m.w + i];
-        if (t === "river" && noise(i, j) > 0.78) {
-          g.save();
-          g.globalAlpha = 0.25;
-          r(g, i * 16 + 1, j * 16 + 3, 21, 2, "#c8d8c8");
-          r(g, i * 16 + 6, j * 16 + 2, 9, 4, "#c8d8c8");
-          g.restore();
-        }
-      }
   } else {
     const ww = m.w * 16,
       hh = m.h * 16;
@@ -848,25 +771,8 @@ export function layers(id: Place) {
         );
       }
     }
-    for (let x = 3; x < m.w - 3; x += 7) {
-      windowBox(g, x * 16, 7, 26, 14, id === "inn", id === "watch");
-      if (id === "hall" || id === "watch") continue; // Local cloud shadow is drawn by Scenery.
-      g.save();
-      g.globalAlpha = 0.12;
-      poly(
-        g,
-        "#f0dfa9",
-        x * 16 + 1,
-        32,
-        x * 16 + 22,
-        32,
-        x * 16 + 45,
-        66,
-        x * 16 + 23,
-        66,
-      );
-      g.restore();
-    }
+    for (const x of roomWindows(m))
+      windowBox(g, x, 7, 26, 14, id === "inn", id === "watch");
     for (let y = 32; y < hh - 16; y++) {
       const dark = y < 38 ? 0.16 * (1 - (y - 32) / 6) : 0;
       if (dark) {
@@ -888,19 +794,31 @@ export function layers(id: Place) {
   for (const d of m.doors) {
     r(g, d.x * 16, d.y * 16 + 13, 16, 2, "#bcaa80");
   }
-  const plates: Plate[] = m.props.map((p) => {
+  for (const lamp of lamps) {
+    if (lamp.kind !== "fire") {
+      g.save();
+      if (id !== "town") { // Clip light to the room floor, not the surrounding walls.
+        g.beginPath(); g.rect(TILE, 2 * TILE, (m.w - 2) * TILE, (m.h - 3) * TILE); g.clip();
+      }
+      lightPool(g, lamp, part);
+      g.restore();
+    }
+    if (!lamp.owner) fixture(g, lamp, part); // The mill door bracket belongs to the wall.
+  }
+  const plates: Plate[] = m.props.filter(p => p.kind !== "pine").map((p) => {
     const x = p.x * 16 - 12,
       y = p.y * 16 - 32,
-      c = cv(p.w * 16 + 24, p.h * 16 + 40),
+      c = cv(p.w * 16 + 24, p.h * 16 + 40, part),
       ctx = c.getContext("2d")!;
     ctx.translate(-x, -y);
     item(ctx, p, m);
+    for (const lamp of lamps) if (lamp.owner === p) fixture(ctx, lamp, part);
     return { image: c, x, y, depth: (p.y + p.h) * 16 - 2 };
   });
   return { base, plates };
 }
-export function wheelFrame(n: number) {
-  const c = cv(41, 41);
+export function wheelFrame(n: number, part: Daypart) {
+  const c = cv(41, 41, part);
   wheel(c.getContext("2d")!, 20, 20, 19, (n * Math.PI) / 32);
   return c;
 }
@@ -910,14 +828,55 @@ const roadEdges = (y: number) => {
   const depth = (y - roadTop) / (roadBottom - roadTop);
   return [300 + (230 - 300) * depth, 357 + (461 - 357) * depth] as const;
 };
-function titleLandscape() {
-  const c = cv(480, 270),
-    g = c.getContext("2d")!;
-  r(g, 0, 0, 480, 270, "#c8d4c5");
-  r(g, 0, 37, 480, 48, "#d7d9bd");
-  r(g, 0, 75, 480, 55, "#e3d8b5");
-  oval(g, 381, 49, 15, 15, "#f5e7c0");
+type Backdrop = { sky: HTMLCanvasElement; ridges: HTMLCanvasElement[]; valley: HTMLCanvasElement; buildings: HTMLCanvasElement };
+const titleCache = new Map<Daypart, Backdrop>();
+const titleHouses = [
+  ["herbs", 227, 124, 64, 44, 261], ["hall", 382, 117, 83, 53, 421],
+  ["inn", 140, 143, 98, 70, 189], ["herbs", 398, 148, 96, 70, 445],
+] as const;
+const titleTrees: [number, number, number, number][] = [
+  ...Array.from({length: 9}, (_, k): [number, number, number, number] => [k * 29 - 32, 157 + (k % 3) * 6, 49, 81]),
+  [442, 174, 66, 104], [-31, 125, 98, 155],
+];
+const titleFootY = 193;
+const [leftEdge, rightEdge] = roadEdges(titleFootY);
+const titleLamps = [Math.round(leftEdge) - 6, Math.round(rightEdge) + 6].map(cx => streetLamp(cx, titleFootY - 18, titleFootY, true));
+const titleCasts: Caster[] = [
+  { kind: "tower", x: 337, foot: 163, w: 93, h: 100 },
+  ...titleTrees.map(([x, y, w, h]): Caster => ({ kind: "pine", x: x + w / 2, foot: y + h, w, h })),
+  ...titleLamps.map((l): Caster => ({ kind: "lamp", x: l.x, foot: titleFootY, w: 9, h: 25 })),
+  ...titleHouses.map(([, x, y, w, h]): Caster => ({ kind: "house", x: x + w / 2, foot: y + h, w, h: h * .5 })),
+];
+const landscapeX = (x: number) => PLAZA_X + (x - 337) * 2;
+const landscapeY = (y: number) => PLAZA_Y + (y - 163) * 2;
+function titleLandscape(part: Daypart) {
+  const cached = titleCache.get(part);
+  if (cached) return cached;
+  const c = cv(480, 270, part), ridges: HTMLCanvasElement[] = [];
+  let g = c.getContext("2d")!;
+  const sky = daylight[part].sky;
+  // Sky and luminous bodies have their own colors, not the terrain's pigment grade.
+  for (const [j, y, h] of [[0, 0, 270], [1, 37, 48], [2, 75, 55]]) {
+    g.fillStyle = sky[j]; g.fillRect(0, y, 480, h);
+  }
+  if (part === "night") {
+    for (let i = 0; i < 47; i++) {
+      g.fillStyle = i % 5 ? "#8096a6" : "#c6d2cf";
+      g.fillRect(Math.round(noise(i, 11) * 478), Math.round(noise(i, 56) * 82), i % 7 ? 1 : 2, 1);
+    }
+    g.fillStyle = "#d6dfd2";
+    for (let j = -10; j <= 10; j++) {
+      const half = Math.round(Math.sqrt(100 - j * j));
+      g.fillRect(390 - half, 32 + j, 2 * half + 1, 1);
+    }
+    g.fillStyle = "#b8c9c6"; g.fillRect(386, 28, 4, 2); g.fillRect(392, 36, 3, 2);
+  } else {
+    const [sx, sy] = luminary[part];
+    oval(g, sx, sy, 19, 19, "rgba(255,232,179,.27)");
+    oval(g, sx, sy, 15, 15, "#f5e7c0");
+  }
   for (let layer = 0; layer < 3; layer++) {
+    const ridge = cv(480, 145, part); ridges.push(ridge); g = ridge.getContext("2d")!;
     const col = ["#afc1b3", "#9eafa1", "#81978b"][layer];
     for (let x = 0; x < 480; x += 3) {
       const y =
@@ -929,11 +888,7 @@ function titleLandscape() {
       r(g, x, y, 3, 144 - y, col);
     }
   }
-  for (let i = 0; i < 45; i++) {
-    let x = i * 13 - 8,
-      y = 114 + noise(i, 20) * 13;
-    pine(g, x, y - 16, 17, 25);
-  }
+  const valley = cv(480, 270, part); g = valley.getContext("2d")!;
   r(g, 0, 138, 480, 132, "#93a18b");
   for (let i = 0; i < 19; i++) {
     const x = i * 29 - 9,
@@ -957,15 +912,6 @@ function titleLandscape() {
   poly(g, "#a9bcac", 0, 170, 265, 148, 480, 159, 480, 166, 279, 156, 0, 200);
   for (let i = 0; i < 56; i++)
     r(g, i * 11, 166 + Math.sin(i) * 6, 8, 1, "#ced0b6");
-  // Clouds, contrails of mist and a few birds are held in the distant valley, away from the sign.
-  for (let i = 0; i < 32; i++) {
-    const x = noise(i, 29) * 480,
-      y = 11 + noise(i, 42) * 88;
-    r(g, x, y, 6 + noise(i, 33) * 32, 1, "#d8dfcc");
-  }
-  tower(g, 291, 35, 93, 128);
-  house(g, "herbs", 227, 124, 64, 44, 261);
-  house(g, "hall", 382, 117, 83, 53, 421);
   const [nearL, nearR] = roadEdges(roadBottom),
     [farL, farR] = roadEdges(roadTop);
   poly(
@@ -994,13 +940,33 @@ function titleLandscape() {
         "#a19c84",
       );
   }
-  house(g, "inn", 140, 143, 98, 70, 189);
-  house(g, "herbs", 398, 148, 96, 70, 445);
-  return c;
+  for (const lamp of titleLamps) lightPool(g, lamp, part);
+  for (const [id, x, y, w, h] of titleHouses) {
+    for (const l of facadeLights(id, x, y, w, h)) lightPool(g, l, part);
+  }
+  const buildings = cv(480, 270, part); g = buildings.getContext("2d")!;
+  tower(g, 291, 35, 93, 128);
+  for (const [id, x, y, w, h, door] of titleHouses) {
+    house(g, id, x, y, w, h, door);
+    for (const l of facadeLights(id, x, y, w, h)) fixture(g, l, part);
+  }
+  // The roadside fixtures do not overlap the foreground trees; keep their halos in the cached landscape.
+  const footY = titleFootY;
+  for (const lamp of titleLamps) {
+    const cx = lamp.x;
+    r(g, cx - 1, footY - 16, 3, 16, timber);
+    panel(g, cx - 4, footY - 21, 8, 8, "#d7be89", paper);
+    poly(g, ink, cx - 6, footY - 20, cx, footY - 25, cx + 6, footY - 20);
+    fixture(g, lamp, part);
+  }
+  const plates = { sky: c, ridges, valley, buildings };
+  titleCache.set(part, plates);
+  return plates;
 }
-function titleDetails(g: G, t: number) {
+function titleBirds(g: G, t: number, part: Daypart) {
+  tones.set(g, part);
   const flock = t % 17;
-  if (flock < 6) {
+  if (part !== "night" && flock < 6) {
     for (let i = 0; i < 3; i++) {
       const bx = 258 + flock * 5 + i * 5,
         by = 58 - flock * 2 - (i % 2) * 3;
@@ -1010,6 +976,8 @@ function titleDetails(g: G, t: number) {
       r(g, bx + 4, by + wing, 2, 1, "#859990");
     }
   }
+}
+function titleDetails(g: G, t: number, part: Daypart, still: boolean) {
   // Thin wisps start at the inn chimney, underneath the foreground treetops.
   for (let i = 0; i < 3; i++) {
     const phase = (t * 0.22 + i / 3) % 1;
@@ -1020,57 +988,86 @@ function titleDetails(g: G, t: number) {
     r(g, sx + 2, sy - 1, 3, 1, "#ebdfc3");
   }
   g.globalAlpha = 1;
-  const sway = (x: number) =>
-    2 *
-    Math.sin(t * 0.75 - x * 0.008) *
-    Math.sin((Math.PI * (t % 11)) / 11) ** 2;
-  for (let k = 0; k < 9; k++)
-    pine(g, k * 29 - 32, 157 + (k % 3) * 6, 49, 81, sway(k * 29));
-  pine(g, 442, 174, 66, 104, sway(442));
-  pine(g, -31, 125, 98, 155, sway(-31));
-  // Mirror the feet about the road at their depth, not about the screen center.
-  const footY = 193,
-    [left, right] = roadEdges(footY);
-  for (const cx of [Math.round(left) - 6, Math.round(right) + 6]) {
-    r(g, cx - 1, footY - 16, 3, 16, timber);
-    panel(g, cx - 4, footY - 21, 8, 8, "#d7be89", paper);
-    poly(g, ink, cx - 6, footY - 20, cx, footY - 25, cx + 6, footY - 20);
+  for (const [x, y, w, h] of titleTrees) {
+    const wx = landscapeX(x + w / 2), wy = landscapeY(y + h), breeze = windAt(part, t, wx, wy);
+    titlePine(g, x, y, w, h, part, still ? 0 : pinePose(t, wx, breeze));
+    if (part === "morning") {
+      g.globalAlpha = directLight(part, t, wx, wy) * (.51 + .49 * breeze);
+      g.drawImage(pineLight(), Math.round(x + w * .33), Math.round(y + .24 * h), Math.round(w * .84), Math.round(h * .62));
+      g.globalAlpha = 1;
+    }
   }
 }
-export function titleArt() {
-  const c = titleLandscape();
-  titleDetails(c.getContext("2d")!, 0);
+const titleDial = handMount(291, 35, 93, 128);
+function drawTitle(g: G, plates: Backdrop, part: Daypart, t: number, still: boolean, minute: number) {
+  tones.set(g, part);
+  g.imageSmoothingEnabled = false;
+  g.drawImage(plates.sky, 0, 0);
+  skyClouds(g, part, t);
+  titleBirds(g, t, part);
+  plates.ridges.forEach((ridge, i) => {
+    g.drawImage(ridge, 0, 0);
+    if (i > 1 || part === "afternoon") return;
+    const wisp = mist(part, i), step = i ? 170 : 141, slide = wrap(t * (i ? 3.4 : 1.2) + i * 80, step);
+    g.globalAlpha = part === "night" ? .22 : i ? .62 : .49;
+    for (let x = Math.round(slide) - step; x < 480; x += step) {
+      const y = Math.round(79 + i * 15 + 4 * Math.sin(x * .016 + i));
+      g.drawImage(wisp, x, y, wisp.width + 52, wisp.height);
+    }
+    g.globalAlpha = 1;
+  });
+  // Behind the cottages but in front of the ridges, never over the roofs.
+  for (let i = 0; i * 13 - 8 < 480; i++) {
+    const x = i * 13 - 8, y = 98 + noise(i, 20) * 13, wx = landscapeX(x);
+    titlePine(g, x, y, 17, 25, part, still ? 0 : pinePose(t, wx, windAt(part, t, wx, landscapeY(y)), 1));
+  }
+  g.drawImage(plates.valley, 0, 0);
+  if (part !== "night") {
+    for (const p of titleCasts) drawCast(g, part, p, directLight(part, t, landscapeX(p.x), landscapeY(p.foot)));
+    // The valley floor begins at the far bank. Don't create a screen-wide rectangular shadow edge.
+    g.save(); g.beginPath(); g.moveTo(0, 191); g.lineTo(265, 151); g.lineTo(480, 163);
+    g.lineTo(480, 270); g.lineTo(0, 270); g.closePath(); g.clip();
+    g.globalAlpha = skies[part].shade * .75;
+    const bw = CLOUD_W / 2, bh = CLOUD_H / 2, dx = wrap(337 + (cloudScroll(part, t) - PLAZA_X) / 2, bw);
+    const dy = Math.round(163 - PLAZA_Y / 2);
+    for (let x = Math.round(dx) - bw; x < 480; x += bw) for (let y = dy; y < 270; y += bh)
+      g.drawImage(cloudBank(), x, y, bw, bh);
+    g.restore();
+  }
+  g.drawImage(plates.buildings, 0, 0);
+  g.save(); g.translate(titleDial.x, titleDial.y); g.scale(titleDial.sx, titleDial.sy);
+  hands(g, dial.r, dial.r, dial.r, minute);
+  g.restore();
+  titleDetails(g, t, part, still);
+}
+export function titleArt(part: Daypart, t: number, still: boolean, minute = STOPPED_MINUTE) {
+  const c = cv(480, 270, part);
+  drawTitle(c.getContext("2d")!, titleLandscape(part), part, t, still, minute);
   return c;
 }
-export function animateTitle(c: HTMLCanvasElement) {
-  const terrain = titleLandscape(),
-    g = c.getContext("2d")!;
-  let elapsed = 0,
-    last = 0,
-    lastFrame = -1,
-    id = 0;
-  function draw(now: number) {
-    elapsed += last ? Math.min(now - last, 160) : 0;
-    last = now;
-    const frame = Math.floor(elapsed / 160);
-    if (frame !== lastFrame) {
-      g.drawImage(terrain, 0, 0);
-      titleDetails(g, frame * 0.16);
-      lastFrame = frame;
+export function animateTitle(c: HTMLCanvasElement, part: Daypart, weather: WeatherClock, clock: RoamClock, still: boolean) {
+  const terrain = titleLandscape(part), g = c.getContext("2d")!;
+  let last = -1, priorMinute = -1, raf = 0, timer = 0;
+  function draw() {
+    if (document.hidden) return;
+    const t = weather.read(part, still), minute = clock.minute();
+    if (t !== last || minute !== priorMinute) {
+      drawTitle(g, terrain, part, t, still, minute);
+      last = t; priorMinute = minute;
     }
-    id = requestAnimationFrame(draw);
+    if (!still) raf = requestAnimationFrame(draw);
+    else {
+      const ms = clock.nextChangeMs();
+      if (ms !== null) timer = window.setTimeout(draw, ms);
+    }
   }
+  function cancel() { cancelAnimationFrame(raf); clearTimeout(timer); }
   function visibility() {
-    cancelAnimationFrame(id);
-    last = 0;
-    if (!document.hidden) id = requestAnimationFrame(draw);
+    cancel();
+    // Schedule after the session clock's visibility listener has run.
+    if (!document.hidden) raf = requestAnimationFrame(draw);
   }
   visibility();
   document.addEventListener("visibilitychange", visibility);
-  return () => {
-    cancelAnimationFrame(id);
-    document.removeEventListener("visibilitychange", visibility);
-    g.drawImage(terrain, 0, 0);
-    titleDetails(g, 0);
-  };
+  return () => { cancel(); document.removeEventListener("visibilitychange", visibility); };
 }

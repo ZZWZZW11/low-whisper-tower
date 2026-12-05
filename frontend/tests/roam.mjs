@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { chromium } from "playwright";
-import { KEY, fresh, maps, dirs, path, TILE } from "../src/roam/world.ts";
+import { FREE_SLOT as KEY, fresh, maps, dirs, path, TILE } from "../src/roam/world.ts";
 const browser = await chromium.launch({
   channel: process.env.BROWSER_CHANNEL || "msedge",
 });
@@ -14,11 +14,11 @@ try {
   p.on("pageerror", (e) => errors.push(e.message));
   const base = process.env.BASE_URL || "http://127.0.0.1:4186/";
   await mkdir("test-results", { recursive: true });
-  const legacyKey = "jeekathon.sample.depot.v1",
-    legacyValue = "legacy-progress-must-survive";
+  const otherKey = "jeekathon.whisperclock.echo.resume.v1",
+    otherValue = "独立调查存档";
   await p.addInitScript(
     ([k, v]) => localStorage.setItem(k, v),
-    [legacyKey, legacyValue],
+    [otherKey, otherValue],
   );
   const view = p.locator(".walk-surface"),
     save = () => p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY),
@@ -121,7 +121,7 @@ try {
   await p.getByRole("dialog").waitFor();
   await p.keyboard.press("Escape");
   assert.equal(await save(), null);
-  await press("进入寂钟镇");
+  await press("自由漫游");
   const spawn = fresh();
   await at("town", spawn.x, spawn.y);
   await p.waitForTimeout(4400);
@@ -176,7 +176,7 @@ try {
       await at(id, 8, 9);
       const old = await save();
       await p.reload();
-      await press("继续漫游");
+      await press("自由漫游");
       await at(id, old.x, old.y);
       assert.deepEqual(await save(), old);
       await go({ x: 15, y: 9 });
@@ -185,19 +185,16 @@ try {
     console.log("verified:", id);
   }
   await p.keyboard.press("Escape");
-  await press("重新开始");
-  await press("取消");
-  assert.notDeepEqual(await save(), spawn);
-  await press("重新开始");
-  await p.getByRole("dialog").getByRole("button", { name: "重新开始" }).click();
-  await at("town", spawn.x, spawn.y);
+  const lastRoam = await save();
+  await press("自由漫游");
+  await at(lastRoam.place, lastRoam.x, lastRoam.y);
   assert.equal(
-    await p.evaluate((k) => localStorage.getItem(k), legacyKey),
-    legacyValue,
+    await p.evaluate((k) => localStorage.getItem(k), otherKey),
+    otherValue,
   );
   assert.deepEqual(errors, []);
   console.log(
-    "PASS: title, five round trips, three resolutions, both controls, collision and pathfinding, reload, reset, save isolation",
+    "PASS: title, five round trips, three resolutions, both controls, collision and pathfinding, reload, separate investigation save",
   );
 } finally {
   await browser.close();

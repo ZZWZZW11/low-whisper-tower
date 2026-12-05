@@ -5,21 +5,29 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
-    "build": "tsc --noEmit && vite build",
-    "test": "node --test tests/roam.test.mjs tests/ambient.test.mjs",
+    "build": "tsc --noEmit && tsc -p tsconfig.server.json && vite build",
+    "test": "node --disable-warning=ExperimentalWarning --test tests/*.test.mjs",
+    "test:ambience": "node tests/ambience.mjs",
     "test:roam": "node tests/roam.mjs",
-    "test:ambience": "node tests/ambience.mjs"
+    "preview": "vite preview --host 127.0.0.1",
+    "test:echo": "node --disable-warning=ExperimentalWarning --test tests/echo.test.mjs tests/morning.test.mjs"
   },
   "dependencies": {
     "phaser": "4.0.0",
     "react": "19.2.1",
-    "react-dom": "19.2.1"
+    "react-dom": "19.2.1",
+    "ws": "8.23.1"
   },
   "devDependencies": {
+    "@types/node": "24.19.4",
     "@types/react": "19.2.7",
     "@types/react-dom": "19.2.3",
+    "@types/ws": "8.18.2",
     "playwright": "1.57.0",
     "typescript": "5.9.3",
     "vite": "7.3.0"
+  },
+  "engines": {
+    "node": ">=24.0.0"
   }
 }

@@ -1,5 +1,6 @@
 // World coordinates are foot cells. Portals are floor, but never shortcuts in click paths.
 export const TILE = 16;
+export const FREE_SLOT = "jeekathon.whisperclock.freewalk.v1";
 export const KEY = "jeekathon.whisperclock.roam.v1";
 export type Room = "herbs" | "inn" | "watch" | "hall" | "mill";
 export type Place = "town" | Room;

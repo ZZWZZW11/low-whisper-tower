@@ -91,3 +91,69 @@ button:focus-visible {
     animation-timing-function: step-end;
   }
 }
+
+/* Three brass positions on a single rail, shared by the menu and the world. */
+.light-dial {
+  position: fixed;
+  top: max(12px, env(safe-area-inset-top));
+  right: max(14px, env(safe-area-inset-right));
+  z-index: 5;
+  display: inline-flex;
+  gap: 2px;
+  margin: 0;
+  min-inline-size: 0;
+  padding: 3px;
+  color: #eae0c5;
+  background: #303b39;
+  border: 1px solid #bba47e;
+  box-shadow: 0 2px 0 #28322dc9;
+  font: 600 13px/1.25 system-ui, "Microsoft YaHei", sans-serif;
+}
+.light-dial legend {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.light-dial label { position: relative; }
+.light-dial label span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 0 9px;
+  border: 1px solid transparent;
+}
+.light-dial input {
+  position: absolute;
+  inset: 0;
+  width: 100%; height: 100%;
+  margin: 0;
+  z-index: 1;
+  opacity: 0;
+  cursor: pointer;
+}
+.light-dial label:hover span { background: #45534c; }
+.light-dial input:checked + span { background: #e5d6ad; border-color: #f4e6c1; color: #383e35; }
+[data-light="afternoon"] .light-dial input:checked + span { background: #e8c394; }
+[data-light="night"] .light-dial input:checked + span { background: #c4d6dd; border-color: #e0eced; color: #273c49; }
+.light-dial input:focus-visible + span { outline: 2px solid #fff6d6; outline-offset: 2px; }
+.light-dial svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.4; }
+.light-dial:disabled { visibility: hidden; }
+/* Roam paints depth-sorted mist in the landscape. Leave the legacy menu and transition alone. */
+[data-light] .town-mist { display: none; }
+/* Keep the brief menu/map transition in the selected light as well. */
+[data-light="night"] .screen-mist [data-bank] path:nth-child(1) { fill: #33485e; }
+[data-light="night"] .screen-mist [data-bank] path:nth-child(2) { fill: #465d72; }
+[data-light="night"] .screen-mist [data-bank] path:nth-child(3) { fill: #586f83; }
+[data-light="afternoon"] .screen-mist [data-bank] path:nth-child(1) { fill: #b39578; }
+[data-light="afternoon"] .screen-mist [data-bank] path:nth-child(2) { fill: #c9ae8c; }
+[data-light="afternoon"] .screen-mist [data-bank] path:nth-child(3) { fill: #d9c4a3; }
+
+.seat-hint:not(:empty) {
+  position: absolute; left: 50%; bottom: 5%; transform: translateX(-50%);
+  padding: 5px 12px; color: #f3e7c6; background: #30443eee; border: 1px solid #b9a782;
+  font: 13px/1.55 system-ui, "Microsoft YaHei", sans-serif; pointer-events: none; white-space: nowrap;
+}

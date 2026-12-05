@@ -5,6 +5,9 @@ type SignProps = {
   onReady: () => void;
   onStart: () => void;
   onHelp: () => void;
+  extraAction?: { label: string; run: () => void };
+  resetLabel?: string;
+  onRoam?: () => void;
   onReset: () => void;
   title: string;
   sub: [string, string];
@@ -20,6 +23,9 @@ export default function MenuSign({
   onStart,
   onReset,
   onHelp,
+  onRoam,
+  extraAction,
+  resetLabel,
   title,
   sub,
   action,
@@ -96,7 +102,13 @@ export default function MenuSign({
             {action}
           </button>
           {resume && <small id="resume-where">{resume}</small>}
-          {resume && <button onClick={onReset}>重新开始</button>}
+          {extraAction && (
+            <button onClick={extraAction.run}>{extraAction.label}</button>
+          )}
+          {onRoam && <button onClick={onRoam}>自由漫游</button>}
+          {resume && (
+            <button onClick={onReset}>{resetLabel ?? "重新开始"}</button>
+          )}
           <button onClick={onHelp}>操作说明</button>
         </nav>
       </div>

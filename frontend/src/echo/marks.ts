@@ -1,0 +1,181 @@
+import {
+  anchors,
+  distance,
+  isNpc,
+  type SceneAnchor,
+  type Npc,
+  type SceneTarget,
+} from "./shared.ts";
+import {
+  actorLight,
+  type Daypart,
+  type Lamp,
+  type WindowLight,
+} from "../roam/daylight";
+import { directLight } from "../roam/weather";
+import { gradeSprite } from "../roam/lightArt";
+import { TILE, type Save } from "../roam/world";
+import { residentArt } from "./actors";
+import type * as Phaser from "phaser";
+export type MapUi = {
+  turn: number;
+  actors?: SceneAnchor[];
+  action: (id: SceneTarget) => void;
+  label: (id: SceneTarget) => string;
+};
+export const shownAnchors = (ui: MapUi, place: Save["place"]) =>
+  ui.actors ?? anchors(ui.turn, place);
+export const nearest = (ui: MapUi, s: Save) =>
+  shownAnchors(ui, s.place)
+    .filter((a) => a.place === s.place && distance(a, s) <= 2)
+    .sort((a, b) => distance(a, s) - distance(b, s))[0];
+const isFigure = (id: SceneTarget): id is Npc | "qi" =>
+  id === "qi" || isNpc(id);
+const thoughts: Record<Npc, [string, string, string]> = {
+  liu: ["◎", "价码", "这话，能换几盏好酒……"],
+  bai: ["﹖", "来处", "这句话究竟打哪儿来的……"],
+  he: ["≡", "班次", "先对时辰，再看谁签的字。"],
+};
+// World-space depth for figures; HTML text stays sharp at every camera scale.
+export class EchoMarks {
+  private items: {
+    a: SceneAnchor;
+    sprite?: Phaser.GameObjects.Image;
+    el: HTMLDivElement;
+    btn: HTMLButtonElement;
+    thought: HTMLSpanElement;
+  }[] = [];
+  private key = "";
+  private lastNear = "";
+  private born = 0;
+  private lastWeather = NaN;
+  constructor(
+    private scene: Phaser.Scene,
+    private root: HTMLElement,
+    private ui: () => MapUi,
+  ) {}
+  frame(
+    s: Save,
+    part: Daypart,
+    lamps: Lamp[],
+    windows: WindowLight[],
+    ox: number,
+    oy: number,
+    vw: number,
+    vh: number,
+    locked: boolean,
+    weatherTime: number,
+  ) {
+    const ui = this.ui(),
+      key = [
+        ui.turn,
+        ui.actors?.map((a) => `${a.id}:${a.x}:${a.y}`).join(","),
+        s.place,
+        part,
+      ].join("/");
+    if (key !== this.key) {
+      this.clear();
+      this.key = key;
+      this.born = this.scene.time.now;
+      for (const a of shownAnchors(ui, s.place)) this.add(a, part);
+    }
+    if (weatherTime !== this.lastWeather) {
+      this.lastWeather = weatherTime;
+      for (const { a, sprite } of this.items)
+        if (sprite && isFigure(a.id)) {
+          const natural =
+            s.place === "town"
+              ? directLight(part, weatherTime, sprite.x, sprite.y)
+              : 1;
+          const texture = this.actorKey(
+            a.id,
+            part,
+            actorLight(part, lamps, windows, sprite.x, sprite.y, natural),
+          );
+          if (sprite.texture.key !== texture) sprite.setTexture(texture);
+        }
+    }
+    const near = this.items
+      .filter((i) => distance(i.a, s) <= 2)
+      .map((i) => i.a.id)
+      .join(":");
+    if (near !== this.lastNear) {
+      this.born = this.scene.time.now;
+      this.lastNear = near;
+    }
+    for (const { a, el, btn, thought } of this.items) {
+      const d = distance(a, s),
+        npc = isFigure(a.id),
+        x = ((a.x + 0.5) * TILE - ox) / vw,
+        y = ((a.y + 0.5) * TILE - (npc ? 26 : 16) - oy) / vh;
+      el.hidden = locked || x < 0 || x > 1 || y < 0 || y > 1;
+      if (el.hidden) continue;
+      el.style.left = `${100 * x}%`;
+      el.style.top = `${100 * y}%`;
+      const label = ui.label(a.id);
+      if (btn.lastElementChild?.textContent !== label)
+        btn.lastElementChild!.textContent = label;
+      btn.hidden = d > 2;
+      if (npc && !ui.actors) {
+        const [icon, word, line] = thoughts[a.id as Npc],
+          age = this.scene.time.now - this.born;
+        const show = age < 4000;
+        thought.hidden = !show;
+        const t =
+          d <= 2
+            ? `${icon} 心声 · ${line}`
+            : d <= 5
+              ? `${icon} ${word}……`
+              : icon;
+        if (thought.textContent !== t) thought.textContent = t;
+        thought.setAttribute(
+          "aria-label",
+          d <= 2 ? `心声：${line}` : "心声碎片",
+        );
+      } else thought.hidden = true;
+    }
+  }
+  private actorKey(id: Npc | "qi", part: Daypart, light: number) {
+    const key = `town-resident:${id}:${part}:${light}`;
+    if (!this.scene.textures.exists(key))
+      this.scene.textures.addCanvas(
+        key,
+        gradeSprite(residentArt(id), part, light),
+      );
+    return key;
+  }
+  private add(a: SceneAnchor, part: Daypart) {
+    let sprite: Phaser.GameObjects.Image | undefined;
+    if (isFigure(a.id)) {
+      const x = (a.x + 0.5) * TILE,
+        y = (a.y + 0.5) * TILE;
+      sprite = this.scene.add
+        .image(x, y, this.actorKey(a.id, part, 0))
+        .setOrigin(0.5, 1)
+        .setDepth(y + 0.1);
+    }
+    const el = document.createElement("div");
+    el.className = "echo-mark";
+    const thought = document.createElement("span");
+    thought.className = "echo-thought";
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "echo-target";
+    const e = document.createElement("kbd");
+    e.textContent = "E";
+    btn.append(e, document.createElement("span"));
+    btn.onclick = () => this.ui().action(a.id);
+    el.append(thought, btn);
+    this.root.append(el);
+    this.items.push({ a, sprite, el, btn, thought });
+  }
+  clear() {
+    for (const i of this.items) {
+      i.el.remove();
+      i.sprite?.destroy();
+    }
+    this.items = [];
+    this.key = "";
+    this.lastWeather = NaN;
+  }
+}

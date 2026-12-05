@@ -1,8 +1,16 @@
 import { useLayoutEffect, useRef } from "react";
 import * as Phaser from "phaser";
+import { EchoMarks, nearest, type MapUi } from "../echo/marks";
+
+import { directLight, type WeatherClock } from "./weather";
+import { OutdoorWeather } from "./OutdoorWeather";
 import { Scenery } from "./Scenery";
-import { figure } from "./walkerArt";
-import { layers, wheelFrame } from "./paint";
+import { actorTexture } from "./actorArt";
+import type { FigurePose } from "./walkerArt";
+import { ActorSeating, SeatClaims, adjacentSeat, routeToSeat, seatAt, type Seat } from "./seating";
+import { dial, handMount, STOPPED_MINUTE, type RoamClock } from "./roamClock";
+import { actorLight, lampsOf, sampleWindows, windowLights, type Daypart, type Lamp, type WindowLight } from "./daylight";
+import { layers, paintHands, wheelFrame } from "./paint";
 import {
   TILE,
   maps,
@@ -17,12 +25,19 @@ import {
 } from "./world";
 
 type Props = {
+  weather: WeatherClock;
   initial: Save;
+  part: Daypart;
   locked: boolean;
   reduced: boolean;
   ready: () => void;
   save: (s: Save) => void;
   home: () => void;
+  clock?: RoamClock;
+  ui?: MapUi;
+  allowStep?: (p: Save) => boolean;
+  onBoundary?: () => void;
+  step?: (face: Face) => void;
 };
 const keys: Record<string, Face> = {
   KeyW: "up",
@@ -37,6 +52,8 @@ const keys: Record<string, Face> = {
 const STEP = 112,
   mid = (a: number) => (a + 0.5) * TILE;
 export default function WalkStage(props: Props) {
+  const hint = useRef<HTMLSpanElement>(null);
+  const overlay = useRef<HTMLDivElement>(null);
   const host = useRef<HTMLDivElement>(null),
     ref = useRef(props);
   ref.current = props;
@@ -49,7 +66,11 @@ export default function WalkStage(props: Props) {
       blocked = new Set<string>(),
       queue: Face[] = [],
       leg: { from: Point; to: Point; face: Face; t: number } | null = null;
+    const claims = new SeatClaims(), seating = new ActorSeating("player", claims);
+    let afterRise: (() => void) | undefined;
     const clear = () => {
+      afterRise = undefined;
+      seating.cancelApproach();
       held = [];
       blocked.clear();
       queue = [];
@@ -64,8 +85,19 @@ export default function WalkStage(props: Props) {
         face: s.face,
       });
     };
+    const available = (seat: Seat) => claims.available(seat, seating.actor);
+    const sit = (seat: Seat) => {
+      const route = routeToSeat(maps[s.place], leg?.to ?? s, seat);
+      if (route && seating.approach(route)) queue = route.steps;
+    };
+    // Keep the last instruction only. A released key still counts as a one-cell tap.
+    const command = (run: () => void) => {
+      seating.cancelApproach(); queue = [];
+      if (seating.onSeat) { afterRise = run; seating.rise(); } else run();
+    };
     const down = (e: KeyboardEvent) => {
-      if (ref.current.locked || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (ref.current.locked || e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
+      if(e.target instanceof Element && e.target.closest('textarea,input:not([type="radio"]),[contenteditable="true"],dialog,.echo-modal')) return;
       if (e.code === "Escape") {
         if (!e.repeat) {
           clear();
@@ -73,12 +105,27 @@ export default function WalkStage(props: Props) {
         }
         return;
       }
+      // The time picker is a sibling overlay. Its keyboard controls never issue walk commands.
+      if (e.target instanceof Element && e.target.closest(".light-dial")) {
+        if (e.code.startsWith("Arrow") || !keys[e.code]) return;
+        el.focus({ preventScroll: true }); // WASD hands keyboard focus straight back to the map.
+      }
+      if (e.code === "KeyE") {
+        if (e.repeat) return;
+        const ui = ref.current.ui;
+        if (seating.onSeat) { e.preventDefault(); held = []; queue = []; afterRise = undefined; seating.rise(); return; }
+        const target = ui && nearest(ui, s);
+        if (target && ui) { e.preventDefault(); clear(); ui.action(target.id); return; }
+        const seat = adjacentSeat(maps[s.place], leg?.to ?? s, available);
+        if (seat) { e.preventDefault(); held = []; command(() => sit(seat)); }
+        return;
+      }
       if (!keys[e.code]) return;
       e.preventDefault();
       if (e.repeat || blocked.has(e.code)) return;
       held = held.filter((k) => k !== e.code);
       held.push(e.code);
-      queue = [keys[e.code]];
+      command(() => { queue = [keys[e.code]]; });
     };
     const up = (e: KeyboardEvent) => {
       held = held.filter((k) => k !== e.code);
@@ -89,19 +136,32 @@ export default function WalkStage(props: Props) {
     };
     const click = (e: PointerEvent) => {
       if (!scene || ref.current.locked || e.button !== 0) return;
+      el.focus({ preventScroll: true });
       const b = el.getBoundingClientRect();
-      const tx = Math.floor(
-          (scene.ox + ((e.clientX - b.left) * scene.vw) / b.width) / TILE,
-        ),
-        ty = Math.floor(
-          (scene.oy + ((e.clientY - b.top) * scene.vh) / b.height) / TILE,
-        );
+      const x = scene.ox + (e.clientX - b.left) * scene.vw / b.width,
+        y = scene.oy + (e.clientY - b.top) * scene.vh / b.height;
+      const m = maps[s.place], seat = seatAt(m, x, y);
       held = [];
-      queue = path(maps[s.place], leg?.to ?? s, { x: tx, y: ty });
+      if (seat && seat.id === seating.seat?.id && seating.onSeat) return;
+      command(() => {
+        if (seat) sit(seat);
+        else queue = path(m, leg?.to ?? s, { x: Math.floor(x / TILE), y: Math.floor(y / TILE) });
+      });
     };
     class Walk extends Phaser.Scene {
+      marks?: EchoMarks;
+      wasLocked=false;
       hero!: Phaser.GameObjects.Image;
-      shadow!: Phaser.GameObjects.Ellipse;
+      ground!: Phaser.GameObjects.Image;
+      faceTexture?: Phaser.Textures.CanvasTexture;
+      minute = -1;
+      hasDial = false;
+      propsArt: Phaser.GameObjects.Image[] = [];
+      part: Daypart = ref.current.part;
+      lamps: Lamp[] = [];
+      windows: WindowLight[] = [];
+      weatherTime = NaN;
+      atmosphere?: OutdoorWeather;
       wheel?: Phaser.GameObjects.Image;
       scenery?: Scenery;
       objs: Phaser.GameObjects.GameObject[] = [];
@@ -112,41 +172,77 @@ export default function WalkStage(props: Props) {
       create() {
         if (!live) return;
         scene = this;
-        for (const f of Object.keys(dirs) as Face[])
-          for (const step of [-1, 0, 1])
-            this.textures.addCanvas(`walker-${f}${step}`, figure(f, step));
-        for (let n = 0; n < 8; n++)
-          this.textures.addCanvas(`wheel${n}`, wheelFrame(n));
+        if (ref.current.ui) this.marks = new EchoMarks(this, overlay.current!, () => ref.current.ui!);
         this.map();
         this.frame(0);
         el.dataset.ready = "true";
         persist();
         ref.current.ready();
       }
+      heroKey(face: Face, stride: number, level: number, pose: FigurePose = "stand") {
+        return actorTexture(this, "traveller", face, stride, pose, this.part, level);
+      }
+      updateClock() {
+        if (!this.hasDial || !this.faceTexture) return;
+        const minute = ref.current.clock?.minute() ?? STOPPED_MINUTE;
+        if (minute === this.minute) return;
+        this.minute = minute;
+        paintHands(this.faceTexture.context, this.part, minute);
+        this.faceTexture.refresh();
+      }
+      wheelKey(frame: number) {
+        const key = `wheel-${this.part}-${frame}`;
+        if (!this.textures.exists(key)) this.textures.addCanvas(key, wheelFrame(frame, this.part));
+        return key;
+      }
+      mapTextures() {
+        const prefix = `walk-${s.place}-${this.part}`;
+        if (!this.textures.exists(prefix)) {
+          const { base, plates } = layers(s.place, this.part, this.lamps);
+          this.textures.addCanvas(prefix, base);
+          plates.forEach((p, i) => this.textures.addCanvas(`${prefix}-${i}`, p.image));
+        }
+        return prefix;
+      }
+      relight(part: Daypart) {
+        this.part = part;
+        this.minute = -1;
+        this.weatherTime = NaN;
+        const prefix = this.mapTextures();
+        this.ground.setTexture(prefix);
+        this.propsArt.forEach((image, i) => image.setTexture(`${prefix}-${i}`));
+        this.scenery?.relight(part);
+        el.dataset.daypart = part;
+      }
       map() {
+        seating.reset(); afterRise = undefined; this.hasDial = false; this.minute = -1;
         this.scenery?.destroy();
+        this.atmosphere?.destroy();
+        this.marks?.clear();
         for (const o of this.objs) o.destroy();
         this.objs = [];
         this.wheel = undefined;
-        const m = maps[s.place],
-          prefix = `walk-${m.id}`;
-        if (!this.textures.exists(prefix)) {
-          const { base, plates } = layers(s.place);
-          this.textures.addCanvas(prefix, base);
-          plates.forEach((v, i) =>
-            this.textures.addCanvas(prefix + i, v.image),
-          );
-        }
-        this.objs.push(
-          this.add.image(0, 0, prefix).setOrigin(0).setDepth(-1000),
-        );
-        m.props.forEach((p, i) => {
-          this.objs.push(
-            this.add
-              .image(p.x * TILE - 12, p.y * TILE - 32, prefix + i)
-              .setOrigin(0)
-              .setDepth((p.y + p.h) * TILE - 2),
-          );
+        const m = maps[s.place];
+        this.part = ref.current.part;
+        this.lamps = lampsOf(m);
+        this.windows = windowLights(m);
+        this.weatherTime = NaN;
+        const prefix = this.mapTextures();
+        this.ground = this.add.image(0, 0, prefix).setOrigin(0).setDepth(-1000);
+        this.objs.push(this.ground);
+        this.propsArt = [];
+        m.props.filter(p => p.kind !== "pine").forEach((p, i) => {
+          const art = this.add.image(p.x * TILE - 12, p.y * TILE - 32, `${prefix}-${i}`)
+            .setOrigin(0).setDepth((p.y + p.h) * TILE - 2);
+          this.propsArt.push(art);
+          this.objs.push(art);
+          if (p.kind === "tower") {
+            const band = handMount(p.x * TILE, p.y * TILE, p.w * TILE, p.h * TILE);
+            this.faceTexture ??= this.textures.createCanvas("tower-hands", 2 * dial.r, 2 * dial.r)!;
+            this.objs.push(this.add.image(band.x, band.y, this.faceTexture.key).setOrigin(0)
+              .setScale(band.sx, band.sy).setDepth(art.depth + .1));
+            this.hasDial = true; this.updateClock();
+          }
           if ((m.id === "town" && p.kind === "mill") || p.kind === "wheel") {
             let x =
                 p.kind === "mill" ? p.x * TILE + 7 : (p.x + p.w * 0.5) * TILE,
@@ -155,17 +251,17 @@ export default function WalkStage(props: Props) {
                   ? (p.y + p.h) * TILE - 23
                   : (p.y + p.h * 0.55) * TILE;
             this.wheel = this.add
-              .image(x, y, "wheel0")
+              .image(x, y, this.wheelKey(0))
               .setDepth((p.y + p.h) * TILE - 1);
             this.objs.push(this.wheel);
           }
         });
-        this.scenery = new Scenery(this, m);
-        this.shadow = this.add.ellipse(0, 0, 13, 4, 0x3d453c, 0.4);
-        this.hero = this.add.image(0, 0, `walker-${s.face}0`).setOrigin(0.5, 1);
-        this.objs.push(this.shadow, this.hero);
+        this.scenery = new Scenery(this, m, this.part, this.windows);
+        this.atmosphere = m.id === "town" ? new OutdoorWeather(this, m, this.scenery.wheelFoam) : undefined;
+        this.hero = this.add.image(0, 0, this.heroKey(s.face, 0, 0)).setOrigin(0.5, 1);
+        this.objs.push(this.hero);
         this.resize();
-        this.position(mid(s.x), mid(s.y), 0, true, 0);
+        el.dataset.daypart = this.part;
         el.setAttribute("aria-label", `${names[s.place]}，可步行地图`);
       }
       resize() {
@@ -182,48 +278,55 @@ export default function WalkStage(props: Props) {
         this.vh = Math.min(m.h * TILE, Math.max(1, Math.round(h / scale)));
         this.scale.resize(this.vw, this.vh);
         this.cameras.main.setViewport(0, 0, this.vw, this.vh);
-        if (this.hero) this.position(mid(s.x), mid(s.y), 0, true, 0);
+        if (this.hero) this.position(mid(s.x), mid(s.y), 0);
       }
-      position(
-        x: number,
-        y: number,
-        stride: number,
-        snap: boolean,
-        dt: number,
-      ) {
+      position(x: number, y: number, stride: number) {
+        const visual = seating.visual(ref.current.reduced);
+        if (visual) { x = visual.x; y = visual.y; stride = 0; }
         const m = maps[s.place],
-          cam = this.cameras.main,
+          px = Math.round(x),
+          py = Math.round(y),
           clamp = (v: number, max: number) => Math.max(0, Math.min(v, max));
-        const f = snap || ref.current.reduced ? 1 : 1 - Math.exp(-dt / 58);
-        this.ox = clamp(
-          this.ox + (x - this.vw / 2 - this.ox) * f,
-          m.w * TILE - this.vw,
-        );
+        // Follow the interpolated foot pixel, not a second, delayed trajectory.
+        // The on-screen silhouette stays still during a pan, including at reversals.
+        this.ox = clamp(px - Math.round(this.vw / 2), m.w * TILE - this.vw);
         this.oy = clamp(
-          this.oy +
-            (y - this.vh * (m.id === "town" ? 0.7 : 0.55) - this.oy) * f,
+          py - Math.round(this.vh * (m.id === "town" ? 0.7 : 0.55)),
           m.h * TILE - this.vh,
         );
-        cam.setScroll(Math.round(this.ox), Math.round(this.oy));
-        this.hero
-          .setTexture(`walker-${s.face}${stride}`)
-          .setPosition(Math.round(x), Math.round(y))
-          .setDepth(y + 0.2);
-        this.shadow.setPosition(x, y - 1).setDepth(y - 0.2);
+        this.cameras.main.setScroll(this.ox, this.oy);
+        const t = ref.current.weather.read(this.part, ref.current.reduced);
+        if (t !== this.weatherTime) {
+          this.weatherTime = t;
+          sampleWindows(this.windows, this.part, t);
+        }
+        this.atmosphere?.tick(this.part, t, ref.current.reduced, this.ox, this.oy, this.vw, this.vh);
+        const light = m.id === "town" ? directLight(this.part, t, px, py) : 1;
+        const key = this.heroKey(visual?.face ?? s.face, stride, actorLight(this.part, this.lamps, this.windows, px, py, light), visual?.pose);
+        if (this.hero.texture.key !== key) this.hero.setTexture(key);
+        this.hero.setPosition(px, py).setDepth(visual?.depth ?? py + 0.2);
         Object.assign(el.dataset, {
-          cameraX: String(Math.round(this.ox)),
-          cameraY: String(Math.round(this.oy)),
+          cameraX: String(this.ox),
+          cameraY: String(this.oy),
           viewW: String(this.vw),
           viewH: String(this.vh),
         });
       }
       frame(dt: number) {
         if (!this.hero || !live) return;
+        if(ref.current.locked && !this.wasLocked)clear();
+        this.wasLocked=ref.current.locked;
+        if (this.part !== ref.current.part) this.relight(ref.current.part);
         let x = mid(s.x),
           y = mid(s.y),
           stride = 0;
         if (!ref.current.locked) {
-          if (!leg) {
+          seating.tick(Math.min(dt, 65), ref.current.reduced);
+          if (!seating.onSeat && afterRise) { const go = afterRise; afterRise = undefined; go(); }
+          if (!leg && !queue.length && seating.arrive(s, s.face)) {
+            s = { ...s, face: seating.seat!.face }; persist();
+          }
+          if (!leg && !seating.onSeat) {
             const f = held.length ? keys[held[held.length - 1]] : queue.shift();
             if (f) {
               if (held.length) queue = [];
@@ -232,7 +335,10 @@ export default function WalkStage(props: Props) {
                 persist();
               }
               const to = { x: s.x + dirs[f].x, y: s.y + dirs[f].y };
-              if (pass(maps[s.place], to.x, to.y))
+              if (ref.current.allowStep && !ref.current.allowStep({...s, ...to})) {
+                for (const k of held) blocked.add(k);
+                held = []; queue = []; ref.current.onBoundary?.();
+              } else if (pass(maps[s.place], to.x, to.y))
                 leg = { from: { x: s.x, y: s.y }, to, face: f, t: 0 };
               else queue = [];
             }
@@ -248,6 +354,7 @@ export default function WalkStage(props: Props) {
             if (a >= 1) {
               const old = s.place;
               s = advance(s, leg.face);
+              ref.current.step?.(leg.face);
               if (s.place === old && !ref.current.reduced)
                 this.scenery?.step(leg.from, leg.to, leg.face);
               leg = null;
@@ -262,10 +369,18 @@ export default function WalkStage(props: Props) {
             }
           }
         }
-        this.position(x, y, stride, false, dt);
+        this.position(x, y, stride);
+        this.updateClock();
+        if (hint.current) {
+          const text = ref.current.locked ? "" : seating.onSeat ? "E 起身 · 也可直接移动" :
+            !leg && adjacentSeat(maps[s.place], s, available) && !(ref.current.ui && nearest(ref.current.ui, s)) ? "E 坐下" : "";
+          if (hint.current.textContent !== text) hint.current.textContent = text;
+        }
+        this.marks?.frame(s,this.part,this.lamps,this.windows,this.ox,this.oy,this.vw,this.vh,ref.current.locked,this.weatherTime);
         const wheel =
           this.scenery?.tick(
             dt,
+            this.weatherTime,
             ref.current.reduced,
             s,
             this.ox,
@@ -273,7 +388,10 @@ export default function WalkStage(props: Props) {
             this.vw,
             this.vh,
           ) ?? 0;
-        if (this.wheel) this.wheel.setTexture(`wheel${wheel}`);
+        if (this.wheel) {
+          const key = this.wheelKey(wheel);
+          if (this.wheel.texture.key !== key) this.wheel.setTexture(key);
+        }
       }
       update(_t: number, dt: number) {
         this.frame(dt);
@@ -302,6 +420,7 @@ export default function WalkStage(props: Props) {
     el.addEventListener("pointerdown", click);
     return () => {
       live = false;
+      seating.reset();
       clear();
       ro.disconnect();
       window.removeEventListener("keydown", down);
@@ -309,25 +428,23 @@ export default function WalkStage(props: Props) {
       window.removeEventListener("blur", clear);
       document.removeEventListener("visibilitychange", visibility);
       el.removeEventListener("pointerdown", click);
+      scene?.marks?.clear();
       scene?.scenery?.destroy();
+      scene?.atmosphere?.destroy();
       game.destroy(true);
     };
   }, []);
   return (
     <main className="walk-screen">
       <div
+        tabIndex={-1}
         role="img"
         aria-label="寂钟镇，可步行地图"
         ref={host}
         className="walk-surface"
       />
-      <span
-        className="walk-hint"
-        key={String(props.locked)}
-        hidden={props.locked}
-      >
-        方向键 / WASD 移动　·　点击地面寻路　·　Esc 返回
-      </span>
+      {props.ui && <div className="echo-marks" ref={overlay} />}
+      <span className="seat-hint" ref={hint} />
     </main>
   );
 }

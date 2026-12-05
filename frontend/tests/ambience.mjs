@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import { chromium } from "playwright";
-import { KEY, fresh } from "../src/roam/world.ts";
+import { FREE_SLOT as KEY, fresh } from "../src/roam/world.ts";
 
 const output = "test-results/ambience",
   base = process.env.BASE_URL || "http://127.0.0.1:4186/";
@@ -66,7 +66,7 @@ try {
       [KEY, { ...fresh(), place, x, y }],
     );
     await p.reload();
-    await p.getByRole("button", { name: "继续漫游" }).click();
+    await p.getByRole("button", { name: "自由漫游" }).click();
     await at(place, x, y);
     await p.waitForTimeout(450);
   }
