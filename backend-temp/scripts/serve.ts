@@ -12,11 +12,13 @@ import { dispatch } from "../src/api/dispatch.ts";
 import { townSuspicion } from "../src/rules/town.ts";
 import { inspectConfig, readAgentConfig } from "../agent/index.ts";
 import { pingModel } from "../agent/real.ts";
+import { Ambient } from "../src/engine/ambient.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const port = Number(process.argv[2] ?? 8787);
 // 本机共享单局，验证成功后签发新的通行证；世界进度与模型凭据独立。
 let session = '';
+let ambient = new Ambient();
 const agent: { mode: "pending" | "real"; key?: string } = { mode: "pending" };
 let seed = Number(process.argv[3] && !process.argv[3].startsWith("--") ? process.argv[3] : Date.now() % 100000);
 const startGame = (s: number): Promise<Game> => Game.start({ root, seed: s, fakeAgent: agent.mode !== "real", ...(agent.key ? { apiKey: agent.key } : {}) });
@@ -54,6 +56,7 @@ async function handle(op: string, b: Record<string, unknown>): Promise<unknown> 
   if (op === "new") {
     seed = Number(b["seed"] ?? Date.now() % 100000);
     game = await startGame(seed);
+    ambient = new Ambient();
     done.clear();
     startRecording();
     return { ok: true, seed };
@@ -113,6 +116,12 @@ createServer(async (req, res) => {
       game.rt.mode = 'real';
       session = randomBytes(32).toString('base64url');
       return send(res, 200, { ok: true, session, agent: agentStatus(), time: playerView(game).time, started: game.w.day !== 1 || game.w.slot !== 'morning' || game.w.phase !== 'choose_location' });
+    }
+    if (req.method === "POST" && url.pathname === "/api/ambient") {
+      const b = await readBody(req);
+      const currentGame = game;
+      const result = await ambient.next(currentGame, typeof b["npc"] === "string" ? b["npc"] : "");
+      return send(res, 200, game === currentGame ? result : { ok: true, say: "" });
     }
     if (req.method === "POST" && url.pathname.startsWith("/api/")) {
       const b = await readBody(req);

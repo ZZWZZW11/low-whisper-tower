@@ -15,6 +15,8 @@ import {
   type View,
 } from "./client";
 import { entryPose, stageMarks } from "./map";
+import { passHeaders } from "./session";
+import { ACTIVITY_TICK_MS, activityStep, stepDuration, type ActivityState, type Visitor } from "./npcActivity";
 import { FieldDesk, targetName } from "./FieldDesk";
 import Portrait from './Portrait';
 import { EndingFilm } from './EndingFilm';
@@ -38,6 +40,36 @@ export default function Seven({ enteringFromMenu }: { enteringFromMenu: boolean 
     fields: Fields;
     text: string;
   } | null>(null);
+  const [activity, setActivity] = useState<ActivityState>({});
+  const activityLocked = useRef(false);
+  activityLocked.current = !!desk || !!ask || offline;
+  const visitor = useRef<Visitor | undefined>(undefined);
+  const [ambient, setAmbient] = useState<{ id:string; say:string } | null>(null);
+  useEffect(() => {
+    setActivity({});
+    if (!v || v.phase !== "act") return;
+    let tick = 0;
+    const anchors = stageMarks(v);
+    const t = window.setInterval(() => {
+      if (!activityLocked.current && !gate.current) setActivity(old => activityStep(anchors, old, tick++, visitor.current));
+    }, ACTIVITY_TICK_MS);
+    return () => window.clearInterval(t);
+  }, [v?.time.day, v?.time.slot, v?.phase, v?.player.location, v?.here.map(n=>n.id).join(",")]);
+  useEffect(() => {
+    if (!v || v.phase !== "act" || desk || ask || offline || !v.here.length) { setAmbient(null); return; }
+    let cancelled = false, timer = 0, clear = 0, i = 0;
+    const poll = async () => {
+      const id = v.here[i++ % v.here.length]!.id;
+      try {
+        const res = await fetch("/seven-api/ambient", { method:"POST", headers:{"content-type":"application/json", ...passHeaders()}, body:JSON.stringify({npc:id}) });
+        const data = await res.json();
+        if (!cancelled && data.say) { setAmbient({id, say:data.say}); clear = window.setTimeout(() => setAmbient(null), 5000); }
+      } catch { /* 无模型响应时保持安静 */ }
+      if (!cancelled) timer = window.setTimeout(poll, 18000);
+    };
+    void poll();
+    return () => { cancelled = true; window.clearTimeout(timer); window.clearTimeout(clear); setAmbient(null); };
+  }, [v?.time.day, v?.time.slot, v?.phase, v?.player.location, v?.here.map(n => n.id).join(","), !!desk, !!ask, offline]);
   const [weather] = useState(() => new WeatherClock()),
     reduced = useReducedMotion();
   useEffect(() => weather.connect(), [weather]);
@@ -134,7 +166,11 @@ export default function Seven({ enteringFromMenu }: { enteringFromMenu: boolean 
     { day, slot, slotName } = v.time,
     { ap, echo, danger } = v.player;
   const phaseKey = [day, slot, v.phase, pose.place].join("-");
-  const marks = stageMarks(v),
+  const marks = stageMarks(v).map(a => {
+    if (!a.figure) return a;
+    const pos = activity[a.id] ?? a;
+    return {...a, x:pos.x, y:pos.y, from: activity[a.id]?.from, stepMs: stepDuration(a.id), hit:{x:pos.x,y:pos.y-1,w:1,h:2}, ambient: ambient?.id === a.id ? ambient.say : ""};
+  }),
     finished = v.phase === "ended" && v.result,
     vote = v.phase === "assembly_vote";
   const panel = !!desk || !!ask || vote || !!finished;
@@ -155,6 +191,7 @@ export default function Seven({ enteringFromMenu }: { enteringFromMenu: boolean 
         initial={pose}
         part={slot === "evening" ? "night" : slot}
         weather={weather}
+        onVisitor={value => { visitor.current = value; }}
         reduced={reduced}
         locked={locked}
         ready={() => {
@@ -165,7 +202,7 @@ export default function Seven({ enteringFromMenu }: { enteringFromMenu: boolean 
         save={() => {}}
         home={() => inspect("menu")}
         deflection={danger}
-        allowStep={(p) => !portal(maps[p.place], p)}
+        allowStep={(p) => !portal(maps[p.place], p) && !marks.some(a => !!a.figure && ((a.x === p.x && a.y === p.y) || (a.from?.x === p.x && a.from?.y === p.y)))}
         onBoundary={() =>
           say(
             v.phase === "choose_location"
@@ -175,6 +212,7 @@ export default function Seven({ enteringFromMenu }: { enteringFromMenu: boolean 
         }
         ui={{
           dock:true,
+          assembly: !!v.assembly?.today && v.time.slot === "evening" && v.player.location === "L1",
           turn: day * 3 + ["morning", "afternoon", "evening"].indexOf(slot),
           actors: marks,
           action: inspect,

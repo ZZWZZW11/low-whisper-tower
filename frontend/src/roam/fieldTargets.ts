@@ -1,10 +1,10 @@
 import { dirs, maps, pass, path, portal, type Point, type Save } from './world.ts';
 
-export type FieldTarget = Point & { id:string; place:Save['place']; hit?:Point & {w:number;h:number} };
+export type FieldTarget = Point & { id:string; place:Save['place']; hit?:Point & {w:number;h:number}; from?:Point };
 const dist = (a:Point,b:Point) => Math.abs(a.x-b.x)+Math.abs(a.y-b.y);
 // The marker is an access point (e.g. the clerk's side of a desk), not its art rectangle.
 export function inReach(s:Save,t:FieldTarget) {
-  if(s.place!==t.place || dist(s,t)>2) return false;
+  if(s.place!==t.place || dist(s,t)>2 || (t.from && dist(s,t.from)>2)) return false;
   if(dist(s,t)<2) return true;
   return Object.values(dirs).some(d=>{
     const p={x:s.x+d.x,y:s.y+d.y};

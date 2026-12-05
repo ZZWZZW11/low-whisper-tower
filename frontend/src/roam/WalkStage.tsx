@@ -43,6 +43,7 @@ type Props = {
   allowStep?: (p: Save) => boolean;
   onBoundary?: () => void;
   step?: (face: Face) => void;
+  onVisitor?: (state: {place:Save["place"];x:number;y:number;seated:boolean}) => void;
 };
 const keys: Record<string, Face> = {
   KeyW: "up",
@@ -93,6 +94,7 @@ export default function WalkStage(props: Props) {
       });
     };
     const available = (seat: Seat) => claims.available(seat, seating.actor);
+    let lastVisitor = "";
     let spots: Touch[] = [];
     let preferred = '';
     const candidates = () => nearTargets(s,ref.current.ui?.actors ?? []);
@@ -376,6 +378,11 @@ export default function WalkStage(props: Props) {
       }
       frame(dt: number) {
         if (!this.hero || !live) return;
+        const visitorKey = `${s.place}:${s.x}:${s.y}:${seating.onSeat}`;
+        if (visitorKey !== lastVisitor) {
+          lastVisitor = visitorKey;
+          ref.current.onVisitor?.({place:s.place,x:s.x,y:s.y,seated:seating.onSeat});
+        }
         if(ref.current.locked && !this.wasLocked)clear();
         this.wasLocked=ref.current.locked;
         if (this.part !== ref.current.part) this.relight(ref.current.part);

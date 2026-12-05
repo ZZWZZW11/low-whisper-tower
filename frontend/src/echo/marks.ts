@@ -16,12 +16,14 @@ import { TILE, type Save } from "../roam/world";
 import { residentArt, type Figure } from "./actors";
 import { localSprite } from "./localArt";
 import type * as Phaser from "phaser";
+import { wrapAssembly, placeAssembly, type Rect } from "./assemblyBubbles";
 import {nearTargets,type FieldTarget} from '../roam/fieldTargets';
-export type MapAnchor = FieldTarget & { figure?:Figure; caption?:string};
+export type MapAnchor = FieldTarget & { figure?:Figure; caption?:string; ambient?:string; from?: {x:number;y:number}; stepMs?:number};
 export type MapUi = {
   turn: number;
   actors?: MapAnchor[];
   dock?: boolean;
+  assembly?: boolean;
   action(id:string):void;
   label(id:string):string;
 };
@@ -43,6 +45,7 @@ export class EchoMarks {
   private items: {
     a: MapAnchor;
     sprite?: Phaser.GameObjects.Image;
+    tween?: Phaser.Tweens.Tween;
     el: HTMLDivElement;
     btn: HTMLButtonElement;
     thought: HTMLSpanElement;
@@ -71,7 +74,7 @@ export class EchoMarks {
     const ui = this.ui(),
       key = [
         ui.turn,
-        ui.actors?.map((a) => `${a.id}:${a.x}:${a.y}`).join(","),
+        ui.actors?.map((a) => ui.dock ? a.id : `${a.id}:${a.x}:${a.y}`).join(","),
         s.place,
         part,
       ].join("/");
@@ -80,6 +83,20 @@ export class EchoMarks {
       this.key = key;
       this.born = this.scene.time.now;
       for (const a of shownAnchors(ui, s.place)) this.add(a, part);
+    }
+    // Keep scene objects alive while a resident walks; move the sprite continuously.
+    if (ui.dock) for (const item of this.items) {
+      const current=ui.actors?.find(a=>a.id===item.a.id);
+      if (!current) continue;
+      if (item.sprite && (current.x !== item.a.x || current.y !== item.a.y)) {
+        item.tween?.stop();
+        const sprite=item.sprite;
+        item.tween=this.scene.tweens.add({targets:sprite, x:(current.x+.5)*TILE, y:(current.y+.5)*TILE,
+          duration:current.stepMs ?? 280, ease:"Linear", onUpdate:()=>sprite.setDepth(sprite.y+.1)});
+        if (locked) item.tween.pause();
+      }
+      item.a=current;
+      if (item.tween) { if (locked && !item.tween.paused) item.tween.pause(); else if (!locked && item.tween.paused) item.tween.resume(); }
     }
     if (weatherTime !== this.lastWeather) {
       this.lastWeather = weatherTime;
@@ -97,7 +114,35 @@ export class EchoMarks {
           if (sprite.texture.key !== texture) sprite.setTexture(texture);
         }
     }
-    if (ui.dock) return; // The shared bottom rail owns proximity and input in the seven-day game.
+    if (ui.dock) {
+      const rootRect=this.root.getBoundingClientRect();
+      const blocked:Rect[] = [];
+      if (ui.assembly) {
+        const elements=this.root.closest(".seven")?.querySelectorAll(".seven-hud, .seven-tools, .touch-hint:not([hidden]), .field-cycle:not([hidden])") ?? [];
+        for(const element of elements) {const r=element.getBoundingClientRect(); if(r.width && r.height) blocked.push({x:r.left-rootRect.left,y:r.top-rootRect.top,width:r.width,height:r.height});}
+      }
+      for (const item of this.items) {
+        const current = ui.actors?.find(a => a.id === item.a.id);
+        const text = current?.ambient ?? "";
+        const x = ((item.sprite?.x ?? (item.a.x + 0.5) * TILE) - ox) / vw;
+        const y = ((item.sprite?.y ?? (item.a.y + 0.5) * TILE) - 32 - oy) / vh;
+        item.el.hidden = locked || !text || x < 0 || x > 1 || y < 0 || y > 1;
+        item.btn.hidden = true; item.thought.hidden = !text;
+        item.thought.style.whiteSpace = ui.assembly ? "pre-line" : "";
+        const formatted=ui.assembly ? wrapAssembly(text) : text;
+        if(item.thought.textContent !== formatted) item.thought.textContent = formatted;
+        if (item.el.hidden) continue;
+        if(ui.assembly) {
+          item.el.style.transform="none";
+          const rect=placeAssembly(rootRect.width,rootRect.height,x*rootRect.width,y*rootRect.height,item.el.offsetWidth,item.el.offsetHeight,blocked);
+          if(!rect) {item.el.hidden=true;continue;}
+          item.el.style.left=`${rect.x}px`;item.el.style.top=`${rect.y}px`;blocked.push(rect);
+        } else {
+          item.el.style.transform="";item.el.style.left=`${100*x}%`;item.el.style.top=`${100*y}%`;
+        }
+      }
+      return;
+    }
     const near = this.items
       .filter((i) => distance(i.a, s) <= 2)
       .map((i) => i.a.id)
@@ -173,12 +218,13 @@ export class EchoMarks {
     btn.append(e, document.createElement("span"));
     btn.onclick = () => this.ui().action(a.id);
     el.append(thought, btn);
-    if (!this.ui().dock) this.root.append(el);
+    this.root.append(el);
     this.items.push({ a, sprite, el, btn, thought });
   }
   clear() {
     for (const i of this.items) {
       i.el.remove();
+      i.tween?.stop();
       i.sprite?.destroy();
     }
     this.items = [];
