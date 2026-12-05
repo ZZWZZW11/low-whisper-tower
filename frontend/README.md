@@ -47,7 +47,8 @@ Node.js 24。在两个终端分别启动，不需要云端模型凭据：
 ## 接口、素材与检查
 
 - 同源 `POST /api/echo/session` 建立/恢复访客调查；`GET /api/echo/state` 返回玩家投影；`POST /api/echo/walk` 核对地图连续脚步；`POST /api/echo/action` 要求动作编号和调查版本，重复提交不重复扣点；`WS /api/echo/events` 只发送该访客可见的快照。断线重连以新快照为准。模型、SQLite 和素材预览挂在 `server/`；三个模型配置只在服务端读取。
-- **美术**：底部小像在开发预览中使用团队「对话立绘」N02 贺铁、N03 白芷、N05 柳三娘，来源为团队仓库 `项目资料/美术设计/来源与许可.md`，许可尚未最终确认。本机用 `python tools/local_portraits.py "团队工作树/项目资料/美术设计/对话立绘"` 生成 `.echo-art/`（需 Pillow，仅生成本机预览）；只有开发中间件提供这三张裁图，缺少时和发布构建一律走工程内原创像素小像。七日局的六名镇民地图小人在开发预览中改用试玩修订版素材：python tools/local_sprites.py 从 项目资料/美术设计/试玩修订版/地图精灵/ 生成 .echo-art/sprite-N0x.png；录屏时用 ite build --mode capture 构建并以 LWT_LOCAL_ART=1 vite preview 启动，正常构建不含这些素材。玩家小人与随身道具为程序自绘；不分发字体。
+- **对话立绘**：七日局与旧调查模式统一使用 `项目资料/美术设计/试玩修订版/对话立绘/` 的 PNG。开发和正式构建使用同一份原图，无需本机生成裁图。许可见 `项目资料/美术设计/来源与许可.md`。
+- **地图小人**：开发预览可用 `python tools/local_sprites.py` 从修订版地图精灵生成 `.echo-art/sprite-N0x.png`；录屏预览使用 `vite build --mode capture` 和 `LWT_LOCAL_ART=1 vite preview`。普通构建不包含这些地图精灵。
 - **自检**：`npm run test:echo` 核对调查规则、同源 HTTP/WebSocket、SQLite 和模拟模型接口；`npm run build` 检查客户端与服务端类型并打包。真实模型联调须另行提供配置。地图浏览器回归、分辨率、性能与截图不默认执行，以用户手动试玩为准。
 
 

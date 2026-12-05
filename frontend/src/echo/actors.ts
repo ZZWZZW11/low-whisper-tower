@@ -82,6 +82,3 @@ export function residentArt(n: Figure) {
   }
   return c;
 }
-export function portraitUrl(n: Npc) {
-  return residentArt(n).toDataURL();
-}

@@ -45,7 +45,7 @@
 .seven-sheet[data-material=ballot] h2 {color:#874534}
 .seven .seven-dialogue {width:min(980px,calc(100% - 24px));display:grid;grid-template-columns:clamp(130px,23%,224px) minmax(0,1fr);gap:14px;padding:0;overflow:hidden;min-height:210px;align-items:stretch}
 .seven-portrait {margin:0;min-height:0;position:relative;border:8px solid transparent;border-image:var(--frame);overflow:hidden}
-.seven-portrait :is(img,svg) {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 22%}
+.seven-portrait img {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 22%}
 .seven-dialogue .seven-reading {max-height:min(40dvh,360px);min-height:195px;overflow:auto;padding:2px 8px 5px 0;overscroll-behavior:contain}
 .seven-reading>div>small,.seven-sheet>small {color:#665742;font-size:15px}
 .seven-sheet h1,.seven-sheet h2,.seven-sheet h3 {font-weight:normal;margin:2px 0 6px;line-height:1.3}

@@ -190,29 +190,7 @@ export function echoPlugin(env: Record<string, string> = {}): Plugin {
           res.end(readFileSync(file));
           return;
         }
-        const portrait=/^\/local-art\/seven\/(N0[1-6])\.png$/.exec(req.url ?? '');
-        if(portrait) {
-          const names: Record<string,string> = {N01:'沈砚庭',N02:'贺铁',N03:'白芷',N04:'戚守',N05:'柳三娘',N06:'阿朔'};
-          const id=portrait[1];
-          const revised=join(root,'../项目资料/美术设计/试玩修订版/对话立绘',`${id}.png`);
-          const file=process.env.LWT_PORTRAIT_SET==='original' || !existsSync(revised)
-            ? join(root,'../项目资料/美术设计/对话立绘',`角色-${id}-${names[id]}.png`) : revised;
-          if(!existsSync(file)){res.statusCode=404;res.end();return;}
-          res.setHeader('Content-Type','image/png');
-          res.end(readFileSync(file));return;
-        }
-        const m = /^\/local-art\/(liu|bai|he)\.webp$/.exec(
-          (req.url ?? "").split("?")[0],
-        );
-        if (!m) return next();
-        const file = join(root, ".echo-art", m[1] + ".webp");
-        if (!existsSync(file)) {
-          res.statusCode = 404;
-          res.end();
-          return;
-        }
-        res.setHeader("Content-Type", "image/webp");
-        res.end(readFileSync(file));
+        next();
       });
   }
   return {

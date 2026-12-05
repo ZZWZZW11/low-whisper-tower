@@ -382,10 +382,6 @@
   filter: saturate(0.7);
   background: #26373d;
 }
-.echo-portrait img[data-pixel="true"] {
-  image-rendering: pixelated;
-  object-fit: contain;
-}
 .echo-portrait figcaption {
   text-align: center;
   font: 12px/1.65 var(--serif);

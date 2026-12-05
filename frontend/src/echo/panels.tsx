@@ -15,7 +15,7 @@ import {
   type Note,
 } from "./shared";
 import { changedSpans } from "./diff";
-import { portraitUrl } from "./actors";
+import { dialoguePortraits } from "../ui/dialoguePortraits";
 export function Seal({ icon }: { icon: "book" | "time" | "bell" | "arrow" }) {
   const d = {
     book: "M3 5h5l4 2 4-2h5v13h-5l-4 2-4-2H3zM12 7v13",
@@ -69,16 +69,14 @@ export function Modal({
     </dialog>
   );
 }
+const portraitIds = { he: 'N02', bai: 'N03', liu: 'N05' } as const;
+
 export function Portrait({ npc }: { npc: Npc }) {
-  const [bad, setBad] = useState(false),
-    fallback = useMemo(() => portraitUrl(npc), [npc]);
   return (
     <figure className="echo-portrait">
       <img
-        src={import.meta.env.DEV && !bad ? `/local-art/${npc}.webp` : fallback}
-        data-pixel={!import.meta.env.DEV || bad}
-        alt=""
-        onError={() => setBad(true)}
+        src={dialoguePortraits[portraitIds[npc]]}
+        alt={`${people[npc].name}半身立绘`}
       />
       <figcaption>{people[npc].role}</figcaption>
     </figure>

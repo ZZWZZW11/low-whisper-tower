@@ -378,7 +378,10 @@ try {
     await page.evaluate(()=>document.fonts.ready);
     assert.ok(await page.evaluate(()=>document.fonts.check('18px 镇志点阵','贺铁值班簿')));
     const art=conversation.getByRole('img',{name:'贺铁半身立绘'});
-    if(process.env.SEVEN_TEST_DEV) {await page.waitForFunction(()=>document.querySelector('.seven-portrait img')?.naturalWidth>=768);}
+    await page.waitForFunction(() => {
+      const image = document.querySelector('.seven-portrait img');
+      return image?.naturalWidth === 768 && image.naturalHeight === 768;
+    });
     for(const width of [1280,390]) {
       await page.setViewportSize({width,height:width===390?844:720});
       const a=await art.boundingBox(),n=await conversation.locator('.seven-name').boundingBox(),box=await conversation.boundingBox();
