@@ -42,6 +42,7 @@ const sites: Record<Place, Site[]> = {
   ],
   mill: [["O08", "水车暗格", 4, 7]],
 };
+const furnishings:Record<string,string> = {O02:'notice',O03:'drawers',O04:'desk',O05:'bar',O06:'desk',O07:'desk',O08:'wheel'};
 export function entryPose(v: View): Save {
   const place =
     v.phase === "choose_location" || !v.player.location
@@ -64,6 +65,7 @@ export function stageMarks(v: View): MapAnchor[] {
         caption: c.name,
         x: door?.x ?? 44,
         y: door ? door.y + 1 : 18,
+        hit: maps.town.props.find(p=>p.kind===(door?.to ?? 'tower')),
       };
     });
   if (v.phase !== "act") return [];
@@ -75,6 +77,7 @@ export function stageMarks(v: View): MapAnchor[] {
     place,
     x,
     y,
+    hit: maps[place].props.find(p=>p.kind===furnishings[id]),
   }));
   // Slots are scenery, not simulated NPC distances. Keep each person's feet clear of other prompts.
   const floor: Point[] = [];
@@ -104,6 +107,7 @@ export function stageMarks(v: View): MapAnchor[] {
       figure: costumes[person.id],
       place,
       ...(floor[i] ?? start),
+      hit: {x:(floor[i] ?? start).x,y:(floor[i] ?? start).y-1,w:1,h:2},
     }),
   );
   return result;

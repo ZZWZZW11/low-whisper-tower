@@ -181,6 +181,15 @@ export function echoPlugin(env: Record<string, string> = {}): Plugin {
     if (server.httpServer) service.bind(server.httpServer);
     if (!preview)
       server.middlewares.use((req, res, next) => {
+        const portrait=/^\/local-art\/seven\/(N0[1-6])\.png$/.exec(req.url ?? '');
+        if(portrait) {
+          const names: Record<string,string> = {N01:'沈砚庭',N02:'贺铁',N03:'白芷',N04:'戚守',N05:'柳三娘',N06:'阿朔'};
+          const id=portrait[1];
+          const file=join(root,'../项目资料/美术设计/对话立绘',`角色-${id}-${names[id]}.png`);
+          if(!existsSync(file)){res.statusCode=404;res.end();return;}
+          res.setHeader('Content-Type','image/png');
+          res.end(readFileSync(file));return;
+        }
         const m = /^\/local-art\/(liu|bai|he)\.webp$/.exec(
           (req.url ?? "").split("?")[0],
         );

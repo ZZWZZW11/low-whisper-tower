@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from "react";
 import * as Phaser from "phaser";
 import { EchoMarks, nearest, type MapUi } from "../echo/marks";
+import { nearTargets, approachField } from './fieldTargets';
 
 import { directLight, type WeatherClock } from "./weather";
 import { OutdoorWeather } from "./OutdoorWeather";
@@ -57,6 +58,7 @@ const STEP = 112,
 export default function WalkStage(props: Props) {
   const hint = useRef<HTMLSpanElement>(null);
   const touchButton = useRef<HTMLButtonElement>(null);
+  const cycleButton = useRef<HTMLButtonElement>(null);
   const overlay = useRef<HTMLDivElement>(null);
   const host = useRef<HTMLDivElement>(null),
     ref = useRef(props);
@@ -91,6 +93,19 @@ export default function WalkStage(props: Props) {
     };
     const available = (seat: Seat) => claims.available(seat, seating.actor);
     let spots: Touch[] = [];
+    let preferred = '';
+    const candidates = () => nearTargets(s,ref.current.ui?.actors ?? []);
+    const active = () => {
+      const ui=ref.current.ui;
+      if (!ui || ref.current.locked || seating.onSeat || (ui.dock && leg)) return;
+      if (!ui.dock) return nearest(ui,s);
+      const items=candidates();
+      return items.find(a=>a.id===preferred) ?? items[0];
+    };
+    const cycle = () => {
+      const items=candidates();
+      if (!ref.current.locked && items.length>1) preferred=items[(items.findIndex(a=>a.id===active()?.id)+1)%items.length].id;
+    };
     let playing: { spot: Touch; elapsed: number } | undefined;
     const currentTouch = () => {
       const ui = ref.current.ui;
@@ -133,13 +148,14 @@ export default function WalkStage(props: Props) {
         if (e.repeat) return;
         const ui = ref.current.ui;
         if (seating.onSeat) { e.preventDefault(); held = []; queue = []; afterRise = undefined; seating.rise(); return; }
-        const target = ui && nearest(ui, s);
+        const target = active();
         if (target && ui) { e.preventDefault(); clear(); ui.action(target.id); return; }
         if (interact()) { e.preventDefault(); return; }
         const seat = adjacentSeat(maps[s.place], leg?.to ?? s, available);
         if (seat) { e.preventDefault(); held = []; command(() => sit(seat)); }
         return;
       }
+      if (ref.current.ui?.dock && e.code==='KeyQ' && !e.repeat) { cycle(); return; }
       if (!keys[e.code]) return;
       e.preventDefault();
       if (e.repeat || blocked.has(e.code)) return;
@@ -164,6 +180,23 @@ export default function WalkStage(props: Props) {
       held = [];
       if (seat && seat.id === seating.seat?.id && seating.onSeat) return;
       command(() => {
+        const ui=ref.current.ui;
+        if(ui?.dock) {
+          const cell={x:Math.floor(x/TILE),y:Math.floor(y/TILE)};
+          const target=ui.actors?.find(a=>a.hit && cell.x>=a.hit.x && cell.x<a.hit.x+a.hit.w && cell.y>=a.hit.y && cell.y<a.hit.y+a.hit.h);
+          if(target) {preferred=target.id; queue=approachField({...s,...leg?.to},target) ?? []; return;}
+          if(seat) {queue=routeToSeat(m,leg?.to ?? s,seat)?.steps ?? []; return;}
+          const spot=spots.find(p=>cell.x>=p.x && cell.x<p.x+p.w && cell.y>=p.y && cell.y<p.y+p.h);
+          if(spot) {
+            const routes=[];
+            for(let cy=spot.y-1;cy<=spot.y+spot.h;cy++) for(let cx=spot.x-1;cx<=spot.x+spot.w;cx++) {
+              if(!nearTouch([spot],{x:cx,y:cy})) continue;
+              const route=path(m,leg?.to ?? s,{x:cx,y:cy});
+              if(route.length || (cx===s.x && cy===s.y)) routes.push(route);
+            }
+            queue=routes.sort((a,b)=>a.length-b.length)[0] ?? []; return;
+          }
+        }
         if (seat) sit(seat);
         else queue = path(m, leg?.to ?? s, { x: Math.floor(x / TILE), y: Math.floor(y / TILE) });
       });
@@ -407,13 +440,16 @@ export default function WalkStage(props: Props) {
           else paintTouch(this.touchLayer, playing.spot, ref.current.reduced ? .5 : progress, this.part === 'night');
         }
         if (touchButton.current) {
-          touchButton.current.hidden = !touch;
-          const message = touch && (playing?.spot === touch && touch.kind === 'roadpost'
-            ? '← 半盏酒馆　｜　巡查所 ↗' : `E ${touch.label}`);
+          const target=ref.current.ui?.dock && active();
+          const seatHint=ref.current.ui?.dock && !ref.current.locked && !leg && (seating.onSeat ? 'E 起身' : adjacentSeat(maps[s.place],s,available) ? 'E 坐下' : '');
+          touchButton.current.hidden = !touch && !target && !seatHint;
+          const message = target ? `E ${ref.current.ui!.label(target.id)}` : touch ? (playing?.spot === touch && touch.kind === 'roadpost'
+            ? '← 半盏酒馆　｜　巡查所 ↗' : `E ${touch.label}`) : seatHint;
           if (message && touchButton.current.textContent !== message) touchButton.current.textContent = message;
+          cycleButton.current!.hidden=!(target && candidates().length>1);
         }
         if (hint.current) {
-          const text = ref.current.locked || touch ? "" : seating.onSeat ? "E 起身 · 也可直接移动" :
+          const text = ref.current.ui?.dock || ref.current.locked || touch ? "" : seating.onSeat ? "E 起身 · 也可直接移动" :
             !leg && adjacentSeat(maps[s.place], s, available) && !(ref.current.ui && nearest(ref.current.ui, s)) ? "E 坐下" : "";
           if (hint.current.textContent !== text) hint.current.textContent = text;
         }
@@ -460,7 +496,18 @@ export default function WalkStage(props: Props) {
     document.addEventListener("visibilitychange", visibility);
     el.addEventListener("pointerdown", click);
     const button = touchButton.current!;
-    button.addEventListener('click', interact);
+    const activate = () => {
+      if(ref.current.locked || leg) return;
+      const target=active();
+      if(target) {clear(); ref.current.ui!.action(target.id);return;}
+      if(interact() || !ref.current.ui?.dock) return;
+      if(seating.onSeat) {seating.rise();return;}
+      const seat=adjacentSeat(maps[s.place],s,available);
+      if(seat) sit(seat);
+    };
+    button.addEventListener('click', activate);
+    const switcher=cycleButton.current!;
+    switcher.addEventListener('click',cycle);
     return () => {
       live = false;
       seating.reset();
@@ -471,7 +518,8 @@ export default function WalkStage(props: Props) {
       window.removeEventListener("blur", clear);
       document.removeEventListener("visibilitychange", visibility);
       el.removeEventListener("pointerdown", click);
-      button.removeEventListener('click', interact);
+      button.removeEventListener('click', activate);
+      switcher.removeEventListener('click',cycle);
       scene?.marks?.clear();
       scene?.scenery?.destroy();
       scene?.atmosphere?.destroy();
@@ -490,6 +538,7 @@ export default function WalkStage(props: Props) {
       {props.ui && <div className="echo-marks" ref={overlay} />}
       <span className="seat-hint" ref={hint} />
       <button className="seat-hint touch-hint" type="button" hidden ref={touchButton} />
+      <button className="field-cycle" type="button" hidden ref={cycleButton}>Q 换目标</button>
     </main>
   );
 }

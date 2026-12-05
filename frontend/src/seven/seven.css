@@ -1,163 +1,76 @@
+@font-face {
+  font-family:'铜尺刻字';src:url('../ui/town-dial.woff2') format('woff2');font-display:swap;
+}
+@font-face {
+  font-family: '镇志点阵';
+  src: url('/fonts/fusion-pixel/town-text.woff2') format('woff2');
+  font-display: swap;
+}
 .seven {
-  --ink: #222e30;
-  --paper: #ebe5cb;
-  --brass: #ad874d;
-  position: fixed;
-  inset: 0;
-  color: var(--ink);
-  font:
-    16px/1.55 system-ui,
-    "Microsoft YaHei",
-    sans-serif;
-  background: #52655e;
+  --plate:url('../ui/clock-plate.svg') 8 fill / 1 round;
+  --plank:url('../ui/field-plank.svg') 11 fill / 1 round;
+  --paper:url('../ui/field-paper.svg') 12 fill / 1 round;
+  --frame:url('../ui/wood-frame.svg') 10 fill / 1 round;
+  position:fixed; inset:0; background:#52655e; color:#322e27;
+  font:normal 18px/1.48 '铜尺刻字','镇志点阵','Microsoft YaHei',sans-serif;
 }
-.seven-entry {
-  display: grid;
-  place-items: center;
+.seven [hidden] {display:none!important}
+.seven button,.seven textarea,.seven select,.seven summary {font:inherit; color:inherit}
+.seven :is(button,summary) {cursor:pointer}
+.seven :is(button,summary,input,select,textarea):focus-visible {outline:3px dashed #cd893e;outline-offset:2px}
+.seven :is(.seven-tools,.seven-hud,.seven-sheet,.seven-status,.touch-hint,.field-cycle) {box-sizing:border-box; z-index:4}
+.seven .seven-hud,.seven .seven-name,.seven kbd {
+  border:8px solid transparent; border-image:var(--plate);color:#f9e6bd;
 }
-.seven-hud,
-.seven-tools,
-.seven-sheet,
-.seven-status {
-  position: absolute;
-  z-index: 4;
+.seven-hud {position:absolute;top:12px;left:12px;display:flex;align-items:center;gap:16px;padding:2px 8px;pointer-events:none}
+.seven-hud strong {display:block;font-size:24px;line-height:1.2;font-weight:normal}
+.seven-hud small,.seven-counts {font-size:15px;line-height:1.4}
+.seven-tools {position:absolute;right:12px;top:12px;display:flex;gap:4px}
+.seven button,.seven summary,.seven .touch-hint:not(:empty),.seven .seven-toast {
+  background:transparent; border:9px solid transparent; border-image:var(--plank);color:#fff1d2;
+  font-family:inherit; box-shadow:none; border-radius:0; padding:1px 8px;
 }
-.seven-hud,
-.seven-status {
-  background: #253337ed;
-  color: #f2e9ce;
-  border-left: 4px solid var(--brass);
-  box-shadow: 2px 3px 0 #1d29294d;
+.seven button:hover:not(:disabled),.seven summary:hover {filter:brightness(1.12)}
+.seven button:disabled {filter:saturate(.28);opacity:.66;cursor:not-allowed}
+.seven .touch-hint:not(:empty),.seven .field-cycle,.seven-toast {position:absolute;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);font-size:18px;pointer-events:auto;animation:rail-in .16s steps(4,end)}
+.seven .field-cycle {bottom:72px;font-size:15px}
+.seven .seven-sheet {
+  position:absolute;inset:auto 0 max(10px,env(safe-area-inset-bottom));margin:auto;width:min(840px,calc(100% - 28px));
+  max-height:min(58dvh,470px);overflow:auto;overscroll-behavior:contain;
+  border:16px solid transparent;border-image:var(--paper);padding:6px 12px;
+  animation:folio-in .2s steps(5,end); overflow-wrap:anywhere;
 }
-.seven-hud {
-  top: 12px;
-  left: 12px;
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  padding: 7px 13px;
-  pointer-events: none;
+.seven-sheet[data-material=wood] {border-image:var(--frame)}
+.seven-sheet[data-material=herbs] {border-image:var(--paper);color:#344a3e}
+.seven-sheet[data-material=ballot] h2 {color:#874534}
+.seven .seven-dialogue {width:min(980px,calc(100% - 24px));display:grid;grid-template-columns:clamp(130px,23%,224px) minmax(0,1fr);gap:14px;padding:0;overflow:hidden;min-height:210px;align-items:stretch}
+.seven-portrait {margin:0;min-height:0;position:relative;border:8px solid transparent;border-image:var(--frame);overflow:hidden}
+.seven-portrait :is(img,svg) {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 22%}
+.seven-dialogue .seven-reading {max-height:min(40dvh,360px);min-height:195px;overflow:auto;padding:2px 8px 5px 0;overscroll-behavior:contain}
+.seven-reading>div>small,.seven-sheet>small {color:#665742;font-size:15px}
+.seven-sheet h1,.seven-sheet h2,.seven-sheet h3 {font-weight:normal;margin:2px 0 6px;line-height:1.3}
+.seven-sheet h2 {font-size:24px}.seven-sheet h3 {font-size:19px}
+.seven .seven-name {display:table;font-size:24px;padding:0 6px;margin:2px 0 6px}
+.seven-name small {font-size:15px}
+.seven-sheet p {margin:5px 0;white-space:pre-line}
+.seven-sheet fieldset {padding:0;margin:0;border:none;min-width:0}
+.seven-sheet label {display:block;margin:.45em 0}
+.seven-sheet :is(textarea,select) {box-sizing:border-box;width:100%;display:block;background-color:transparent;border:6px solid transparent;border-image:var(--paper)}
+.seven-sheet button,.seven-sheet details {margin:3px}
+.seven-sheet details {display:block}.seven-sheet summary {width:fit-content}
+.seven .seven-status {white-space:pre-line;overflow-wrap:anywhere}
+.seven-inline {border:6px solid transparent;border-image:var(--paper);padding:3px 6px}
+.seven .seven-toast {bottom:80px;max-width:calc(100% - 32px);width:max-content;font-size:16px;pointer-events:none}
+.seven-entry {display:grid;place-items:center}.seven-entry .seven-sheet {position:static}
+@keyframes folio-in {from {transform:translateY(28px);opacity:.2}to {transform:translateY(0);opacity:1}}
+@keyframes rail-in {from {translate:0 10px}to {translate:0 0}}
+@media(max-width:640px){
+  .seven {font-size:16px}.seven-hud {top:6px;left:6px;gap:7px;padding:0 3px}.seven-hud strong {font-size:18px}
+  .seven-tools {top:78px;left:6px;right:auto}.seven-tools button {font-size:15px}
+  .seven .seven-dialogue {width:calc(100% - 10px);grid-template-columns:minmax(70px,30%) minmax(0,1fr);gap:5px;border-width:10px}
+  .seven .seven-sheet {bottom:max(4px,env(safe-area-inset-bottom));max-height:52dvh}
+  .seven-dialogue .seven-reading {max-height:44dvh;min-height:0;padding-right:1px}
+  .seven-portrait {align-self:start;aspect-ratio:4/5;width:100%;box-sizing:border-box}
+  .seven-portrait img {object-position:50% 18%}.seven-name small {display:block}
 }
-.seven-hud strong,
-.seven-sheet h1,
-.seven-sheet h2 {
-  font-family: "Songti SC", SimSun, serif;
-  letter-spacing: 0.1em;
-}
-.seven-hud strong {
-  display: block;
-  font-size: 20px;
-}
-.seven-counts,
-.seven-hud small {
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-}
-.seven-counts {
-  border-left: 1px solid var(--brass);
-  padding-left: 12px;
-}
-.seven-tools {
-  right: 12px;
-  top: 12px;
-  display: flex;
-  gap: 4px;
-}
-.seven button:not(.echo-target, .touch-hint) {
-  color: #f3e9c9;
-  background: #38494a;
-  border: 1px solid #95815d;
-  padding: 0.4rem 0.7rem;
-  font: inherit;
-  cursor: pointer;
-}
-.seven button:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-.seven :is(button, input, select, textarea, summary):focus-visible {
-  outline: 3px solid #c18040;
-  outline-offset: 2px;
-}
-.seven-sheet {
-  right: 12px;
-  top: 66px;
-  bottom: auto;
-  max-height: calc(100% - 165px);
-  width: min(365px, calc(100vw - 24px));
-  box-sizing: border-box;
-  overflow: auto;
-  background: var(--paper);
-  border-top: 5px solid var(--brass);
-  box-shadow: 3px 5px 0 #18222270;
-  padding: 1rem 1.25rem;
-  overscroll-behavior: contain;
-}
-.seven-entry .seven-sheet {
-  position: static;
-}
-.seven-sheet h1,
-.seven-sheet h2,
-.seven-sheet h3 {
-  margin: 0.25rem 0;
-}
-.seven-sheet h3 {
-  font-size: 1rem;
-  border-bottom: 1px solid #b7af95;
-}
-.seven-sheet p,
-.seven-status {
-  white-space: pre-line;
-  overflow-wrap: anywhere;
-}
-.seven-sheet p {
-  margin: 0.45rem 0;
-}
-.seven-sheet fieldset {
-  padding: 0;
-  margin: 0;
-  border: 0;
-}
-.seven-sheet label {
-  display: block;
-  margin: 0.45rem 0;
-}
-.seven-sheet :is(textarea, select) {
-  display: block;
-  box-sizing: border-box;
-  width: 100%;
-  font: inherit;
-  color: var(--ink);
-  background: #fffbed;
-  border: 1px solid #968b71;
-  padding: 0.25rem;
-}
-.seven-sheet details {
-  margin: 0.6rem 0;
-}
-.seven-sheet button {
-  margin: 3px;
-}
-.seven-status {
-  bottom: max(8px, env(safe-area-inset-bottom));
-  left: 12px;
-  padding: 6px 12px;
-  max-width: calc(100% - 48px);
-  max-height: 16vh;
-  overflow: auto;
-  font-size: 14px;
-}
-@media (max-width: 620px) {
-  .seven-tools {
-    top: 84px;
-    left: 12px;
-    right: auto;
-  }
-  .seven-sheet {
-    top: 136px;
-    max-height: calc(100% - 220px);
-  }
-  .seven-hud {
-    gap: 0.6rem;
-  }
-}
+@media(prefers-reduced-motion:reduce){.seven .seven-sheet,.seven .touch-hint,.seven .seven-toast,.seven .field-cycle {animation:none}}

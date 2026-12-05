@@ -47,7 +47,7 @@ try {
   );
   await launch(
     "node_modules/vite/bin/vite.js",
-    ["preview", "--port", "14196", "--strictPort"],
+    [...(process.env.SEVEN_TEST_DEV ? [] : ["preview"]), "--port", "14196", "--strictPort"],
     frontend,
     /14196/,
     { LWT_SEVEN_PORT: "18787" },
@@ -188,10 +188,15 @@ try {
     await page.setViewportSize({width:1280,height:720});
     await page.reload();
     await surface.waitFor();
-    await page.keyboard.down('ArrowUp');
-    await page.waitForFunction(()=>+document.querySelector('.walk-surface').dataset.y<=9);
-    await page.keyboard.up('ArrowUp');
-    // Adjacent to the east edge of the desk.
+    assert.equal(await button('E 翻看值班簿').isVisible(),false);
+    const clickCell=async (x,y)=>{
+      const pixel=await surface.evaluate((el,[x,y])=>{
+        const d=el.dataset,b=el.getBoundingClientRect();
+        return {x:b.x+((x+.5)*16-(+d.cameraX))*b.width/(+d.viewW),y:b.y+((y+.5)*16-(+d.cameraY))*b.height/(+d.viewH)};
+      },[x,y]);
+      await page.mouse.click(pixel.x,pixel.y);
+    };
+    await clickCell(7,8);
     await page.getByRole('button',{name:/E.*值班簿/}).click();
     await button('翻查值班簿 · 2 行动').click();
     await page.waitForFunction(()=>document.querySelector('.seven-counts')?.textContent.includes('行动 1'));
@@ -199,6 +204,27 @@ try {
     const checked=await api('view');
     assert.match(status,seed===1 ? /找到/ : /搜查被打断/);
     assert.equal(checked.evidence.some(e=>e.text.includes('值班簿抄页')),seed===1);
+    await button('合上').click();
+    await clickCell(10,10);
+    await button('E 与贺铁交谈').click();
+    const conversation=page.getByLabel('现场对话');await conversation.waitFor();
+    await page.evaluate(()=>document.fonts.ready);
+    assert.ok(await page.evaluate(()=>document.fonts.check('18px 镇志点阵','贺铁值班簿')));
+    const art=conversation.getByRole('img',{name:'贺铁半身立绘'});
+    if(process.env.SEVEN_TEST_DEV) {await page.waitForFunction(()=>document.querySelector('.seven-portrait img')?.naturalWidth===1024);}
+    for(const width of [1280,390]) {
+      await page.setViewportSize({width,height:width===390?844:720});
+      const a=await art.boundingBox(),n=await conversation.locator('.seven-name').boundingBox(),box=await conversation.boundingBox();
+      assert.ok(a.width>48 && a.x+a.width<=n.x+1 && box.y>250);
+      await page.screenshot({path:`test-results/seven-portrait-${width}.png`});
+    }
+    assert.equal((await api('view')).player.ap,1); // Walk and open have no cost.
+    await conversation.getByText('回应 · 发言与出示证物').click();
+    await conversation.getByLabel('你的话').fill('我来核对值班簿。');
+    await button('开口 · 1 行动').click();
+    await page.waitForFunction(()=>document.querySelector('.seven-counts')?.textContent.includes('行动 0'));
+    assert.ok((await conversation.locator('.seven-inline').textContent()).trim());
+    await button('告辞').click();
   }
   assert.deepEqual(errors, []);
   console.log(

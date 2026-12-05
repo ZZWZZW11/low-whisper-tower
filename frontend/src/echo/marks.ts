@@ -15,17 +15,19 @@ import { gradeSprite } from "../roam/lightArt";
 import { TILE, type Save } from "../roam/world";
 import { residentArt, type Figure } from "./actors";
 import type * as Phaser from "phaser";
-export type MapAnchor = {id:string; place:Save['place']; x:number; y:number; figure?:Figure; caption?:string};
+import {nearTargets,type FieldTarget} from '../roam/fieldTargets';
+export type MapAnchor = FieldTarget & { figure?:Figure; caption?:string};
 export type MapUi = {
   turn: number;
   actors?: MapAnchor[];
+  dock?: boolean;
   action(id:string):void;
   label(id:string):string;
 };
 export const shownAnchors = (ui: MapUi, place: Save["place"]):MapAnchor[] =>
   ui.actors ?? anchors(ui.turn, place);
 export const nearest = (ui: MapUi, s: Save) =>
-  shownAnchors(ui, s.place)
+  ui.dock ? nearTargets(s,ui.actors ?? [])[0] : shownAnchors(ui, s.place)
     .filter((a) => a.place === s.place && distance(a, s) <= 2)
     .sort((a, b) => distance(a, s) - distance(b, s))[0];
 const isFigure = (id: string): id is Npc | "qi" =>
@@ -94,6 +96,7 @@ export class EchoMarks {
           if (sprite.texture.key !== texture) sprite.setTexture(texture);
         }
     }
+    if (ui.dock) return; // The shared bottom rail owns proximity and input in the seven-day game.
     const near = this.items
       .filter((i) => distance(i.a, s) <= 2)
       .map((i) => i.a.id)
@@ -157,6 +160,7 @@ export class EchoMarks {
         .setDepth(y + 0.1);
     }
     const el = document.createElement("div");
+    el.hidden = true;
     el.className = "echo-mark";
     const thought = document.createElement("span");
     thought.className = "echo-thought";
@@ -168,7 +172,7 @@ export class EchoMarks {
     btn.append(e, document.createElement("span"));
     btn.onclick = () => this.ui().action(a.id);
     el.append(thought, btn);
-    this.root.append(el);
+    if (!this.ui().dock) this.root.append(el);
     this.items.push({ a, sprite, el, btn, thought });
   }
   clear() {

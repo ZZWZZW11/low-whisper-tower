@@ -15,6 +15,7 @@ import {
 } from "./client";
 import { entryPose, stageMarks } from "./map";
 import { FieldDesk, targetName } from "./FieldDesk";
+import Portrait from './Portrait';
 import "../echo/echo.css";
 import "./seven.css";
 
@@ -45,7 +46,7 @@ export default function Seven() {
       if (!v || current.phase !== v.phase || current.player.location !== v.player.location || current.time.day !== v.time.day || current.time.slot !== v.time.slot) open(null);
       setView(current);
       disconnect(false);
-      say("已读回当前进度。");
+      say(offline ? '已读回当前进度。' : '');
     } catch {
       disconnect(true);
       say("读不到当前进度。请确认七日局服务正在运行，再读一次。");
@@ -57,6 +58,11 @@ export default function Seven() {
   useEffect(() => {
     void refresh();
   }, []);
+  useEffect(()=>{
+    if (!message || desk || offline) return;
+    const timer=window.setTimeout(()=>say(''),4000);
+    return ()=>window.clearTimeout(timer);
+  },[message,desk,offline]);
   async function write(op: Op, fields: Fields) {
     if (gate.current || offline) return;
     gate.current = true;
@@ -121,6 +127,15 @@ export default function Seven() {
     vote = v.phase === "assembly_vote";
   const panel = !!desk || !!ask || vote || !!finished;
   const locked = panel || busy || offline;
+  const person=v.here.find(n=>n.id===desk);
+  const conversation=person && !ask && !offline;
+  const feedback = busy ? '等候回音…' : message;
+  const actionLabel=(id:string) => {
+    const n=targetName(v,id);
+    if(id.startsWith('N')) return `与${n}交谈`;
+    if(id.startsWith('L')) return `查看${n}`;
+    return `${['O06','O07','O04'].includes(id)?'翻看':'查看'}${n}`;
+  };
   return (
     <div className="seven" data-phase={v.phase}>
       <WalkStage
@@ -143,10 +158,11 @@ export default function Seven() {
           )
         }
         ui={{
+          dock:true,
           turn: day * 3 + ["morning", "afternoon", "evening"].indexOf(slot),
           actors: marks,
           action: inspect,
-          label: (id) => targetName(v, id),
+          label: actionLabel,
         }}
       />
       <header className="seven-hud">
@@ -185,7 +201,9 @@ export default function Seven() {
         </button>
       </nav>
       {(panel || offline) && (
-        <aside className="seven-sheet" aria-label="现场手记" key={phaseKey}>
+        <aside className={'seven-sheet'+(conversation?' seven-dialogue':'')} data-material={desk==='O05'?'wood':desk==='O03'||desk==='O04'?'herbs':vote?'ballot':'folio'} aria-label={conversation?'现场对话':'现场手记'} key={phaseKey}>
+          {conversation && <Portrait key={person.id} id={person.id}/>}
+          <div className="seven-reading">
           {ask ? (
             <>
               <h2>确认行动</h2>
@@ -273,8 +291,9 @@ export default function Seven() {
           ) : null}
           {desk && desk !== "menu" && (
             <div hidden={!!ask || offline}>
-              <small>{desk === "journal" ? "随身物件" : "现场调查"}</small>
-              <h2>{targetName(v, desk)}</h2>
+              <small>{person ? `${v.player.locationName} · 当面交谈` :desk === "journal" ? "随身物件" : "现场调查"}</small>
+              <h2 className="seven-name">{targetName(v, desk)} {person && <small>{person.title}</small>}</h2>
+              {feedback && <p role="status" className="seven-status seven-inline">{feedback}</p>}
               <fieldset disabled={busy || !!ask || offline}>
                 <FieldDesk key={desk} v={v} id={desk} send={send} />
               </fieldset>
@@ -282,19 +301,13 @@ export default function Seven() {
           )}
           {desk && !ask && !offline && (
             <button disabled={busy} onClick={() => open(null)}>
-              合上
+              {person?'告辞':'合上'}
             </button>
           )}
+          </div>
         </aside>
       )}
-      <footer className="seven-status" role="status">
-        {busy
-          ? "等候回音…"
-          : message ||
-            (v.phase === "choose_location"
-              ? "走到钟楼下或建筑门前，按 E 或点浮签选址。"
-              : "走近人或物件，按 E 调查。")}
-      </footer>
+      {feedback && (!panel || offline) && <footer className="seven-status seven-toast" role="status">{feedback}</footer>}
     </div>
   );
 }

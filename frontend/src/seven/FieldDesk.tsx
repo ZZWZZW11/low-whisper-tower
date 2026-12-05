@@ -236,8 +236,9 @@ export function FieldDesk({
       {act && npc && (
         <>
           <p>
-            {npc.title}｜{npc.bubble.text || npc.bubble.mood}
+            心声 · {npc.bubble.text || npc.bubble.mood}
           </p>
+          <details><summary>回应 · 发言与出示证物</summary>
           <label>
             开口方式
             <select value={kind} onChange={(e) => setKind(e.target.value)}>
@@ -281,6 +282,7 @@ export function FieldDesk({
           >
             开口 · 1 行动
           </button>
+          </details>
           {id === "N05" && (
             <button
               onClick={() =>
