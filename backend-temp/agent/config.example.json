@@ -1,8 +1,8 @@
 {
   "provider": "openai-compatible",
-  "baseUrl": "填写，例如 https://api.openai.com/v1",
-  "model": "填写模型名，例如 gpt-4o-mini",
-  "apiKey": "填写你的密钥",
+  "baseUrl": "https://ark.cn-beijing.volces.com/api/v3",
+  "model": "deepseek-v4-1-flash-261017",
+  "apiKey": "",
   "apiKeyEnv": "LOW_WHISPER_API_KEY",
   "timeoutMs": 8000,
   "maxRetries": 1,
