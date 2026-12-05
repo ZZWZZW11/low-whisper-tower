@@ -1,0 +1,3 @@
+# GitHub Copilot instructions
+
+Read [../AGENTS.md](../AGENTS.md) before making changes. Follow the project facts, character-knowledge boundaries, model-versus-rules separation, branch and PR workflow, test requirements, and security rules defined there. Read relevant files under docs/ for the task. Do not assume an application framework exists until inspecting the repository. Do not invent unresolved story details or treat rumors as facts.
