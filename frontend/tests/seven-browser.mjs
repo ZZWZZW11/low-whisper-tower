@@ -85,6 +85,9 @@ try {
   // The normal-motion pass paints over even native dialogs, then removes itself without grabbing focus.
   await page.emulateMedia({reducedMotion:'no-preference'});
   await page.addInitScript(() => {
+    // Returning prototype players see the same public menu as new players.
+    localStorage.setItem('jeekathon.whisperclock.first-morning.resume.v1', '首晨测试存档');
+    localStorage.setItem('jeekathon.whisperclock.echo.resume.v1', '空栏测试存档');
     window.mistPasses = 0;
     document.addEventListener('animationstart', e => {
       if (e.animationName === 'mist-pass') window.mistPasses++;
@@ -92,6 +95,7 @@ try {
   });
   await page.goto(base);
   await page.waitForFunction(() => window.mistPasses === 1);
+  assert.deepEqual(await page.getByRole('navigation', {name:'主菜单'}).getByRole('button').allTextContents(), ['进入七日局', '自由漫游', '操作说明']);
   await page.getByRole('button', {name:/操作说明/}).click();
   await page.waitForFunction(() => window.mistPasses === 2);
   await page.locator('dialog[open]').getByRole('button',{name:'返回木牌'}).click();

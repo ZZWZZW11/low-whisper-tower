@@ -5,15 +5,10 @@ type SignProps = {
   onReady: () => void;
   onStart: () => void;
   onHelp: () => void;
-  extraAction?: { label: string; run: () => void };
-  morningAction?: { label:string; run:()=>void };
-  resetLabel?: string;
   onRoam?: () => void;
-  onReset: () => void;
   title: string;
   sub: [string, string];
   action: string;
-  resume?: string;
   clock?: boolean;
   paint: () => HTMLCanvasElement;
   animate?: (canvas: HTMLCanvasElement) => () => void;
@@ -22,16 +17,11 @@ export default function MenuSign({
   locked,
   onReady,
   onStart,
-  onReset,
   onHelp,
   onRoam,
-  extraAction,
-  morningAction,
-  resetLabel,
   title,
   sub,
   action,
-  resume,
   clock,
   paint,
   animate,
@@ -96,22 +86,10 @@ export default function MenuSign({
             ].focus();
           }}
         >
-          <button
-            ref={first}
-            onClick={onStart}
-            aria-describedby={resume ? "resume-where" : undefined}
-          >
+          <button ref={first} onClick={onStart}>
             {action}
           </button>
-          {resume && <small id="resume-where">{resume}</small>}
-          {morningAction && <button onClick={morningAction.run}>{morningAction.label}</button>}
-          {extraAction && (
-            <button onClick={extraAction.run}>{extraAction.label}</button>
-          )}
           {onRoam && <button onClick={onRoam}>自由漫游</button>}
-          {resume && (
-            <button onClick={onReset}>{resetLabel ?? "重新开始"}</button>
-          )}
           <button onClick={onHelp}>操作说明</button>
         </nav>
       </div>
