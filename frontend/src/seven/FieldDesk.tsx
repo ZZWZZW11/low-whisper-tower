@@ -107,6 +107,7 @@ export function FieldDesk({
     <>
       {showNotices && (
         <section>
+          {v.actions.includes('file_ledger') && <button onClick={() => send('file_ledger', {}, '将书房账本页提交本场集会存查？')}>向集会上交账本页</button>}
           <h3>已张贴的公告</h3>
           {v.announcements.map((a, i) => (
             <p key={i}>

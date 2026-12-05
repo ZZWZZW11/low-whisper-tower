@@ -156,6 +156,20 @@ export class Game {
     return this.guard() ?? firstError(textError(this.ctx, text), aboutError(about)) ?? join(this.ctx, talkId, text, about);
   }
   observe() { return this.guard() ?? act.observe(this.ctx); }
+  canFileLedger() {
+    const { w } = this;
+    return w.phase === "act" && w.playerAtAssembly && !w.player.ledgerToAssembly &&
+      w.evidence.some(e => e.clueId === "K04" && e.foundBy === "PLAYER" && !e.forged && !e.destroyed);
+  }
+  fileLedger() {
+    const blocked = this.guard();
+    if (blocked) return blocked;
+    if (!this.canFileLedger()) return act.fail('请在集会当晚到广场，提交尚未归档的真实账本页。');
+    this.w.player.ledgerToAssembly = true;
+    const msg = '书房账本页已交集会存查。';
+    addClue(this.w, msg, '我看到');
+    return act.done(msg);
+  }
   search(obj: string) { return this.guard() ?? act.search(this.ctx, obj); }
   forge(target: NpcId, text: string) {
     return this.guard() ?? firstError(npcIdError(target), textError(this.ctx, text)) ?? act.forge(this.ctx, target, text);

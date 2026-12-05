@@ -81,6 +81,7 @@ export interface View {
 export type Op =
   | "choose"
   | "observe"
+  | "file_ledger"
   | "search"
   | "talk"
   | "listen"

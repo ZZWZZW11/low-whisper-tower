@@ -40,6 +40,7 @@ export function playerView(g: Game): PlayerView {
     else if (w.phase === "assembly_vote") actions.push("vote");
     else {
       actions.push("observe", "talk", "end");
+      if (g.canFileLedger()) actions.push('file_ledger');
       if (w.player.ap >= 2) actions.push("search");
       if (w.player.echo >= 1) actions.push("listen");
       if (w.slot === "evening" && w.player.danger >= cfg.p.abilities.sever.dangerMin && w.player.echo >= cfg.p.abilities.sever.echoCost) actions.push("sever");

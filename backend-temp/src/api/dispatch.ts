@@ -3,12 +3,13 @@ import type { Game } from "../engine/game.ts";
 import type { DialogueKind } from "../engine/dialogue.ts";
 import type { LocId, NpcId } from "../core/types.ts";
 
-export const OPS = ["choose", "observe", "eavesdrop", "join", "search", "listen", "handle", "forge", "destroy", "sever", "board", "echo", "corrupt", "false_witness", "talk", "vote", "end"] as const;
+export const OPS = ["choose", "observe", "eavesdrop", "join", "search", "listen", "handle", "forge", "destroy", "sever", "board", "echo", "corrupt", "false_witness", "talk", "vote", "end", "file_ledger"] as const;
 
 /** 返回操作结果。字段类型不对一律当缺失处理，由 Game 入口的校验拒绝。 */
 export async function dispatch(game: Game, op: string, b: Record<string, unknown>): Promise<unknown> {
   const s = (k: string) => (typeof b[k] === "string" ? (b[k] as string) : undefined);
   switch (op) {
+    case 'file_ledger': return game.fileLedger();
     case "choose": return await game.chooseLocation(s("loc") as LocId);
     case "observe": return game.observe();
     case "eavesdrop": return game.eavesdrop(s("talk") ?? "");
