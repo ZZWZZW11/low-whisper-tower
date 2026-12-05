@@ -71,6 +71,11 @@ export class Trail {
         void this.flush().catch((e) => this.failure(e.message));
       }, 140);
   }
+  relocate(pose: Save) {
+    this.dispose();
+    this.steps = [];
+    this.pose = pose;
+  }
   async flush(): Promise<void> {
     if (this.sent) await this.sent;
     if (!this.steps.length) return;

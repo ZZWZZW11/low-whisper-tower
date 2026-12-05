@@ -34,6 +34,7 @@ type Props = {
   save: (s: Save) => void;
   home: () => void;
   clock?: RoamClock;
+  deflection?: number;
   ui?: MapUi;
   allowStep?: (p: Save) => boolean;
   onBoundary?: () => void;
@@ -155,6 +156,7 @@ export default function WalkStage(props: Props) {
       ground!: Phaser.GameObjects.Image;
       faceTexture?: Phaser.Textures.CanvasTexture;
       minute = -1;
+      lastDeflection?: number;
       hasDial = false;
       propsArt: Phaser.GameObjects.Image[] = [];
       part: Daypart = ref.current.part;
@@ -185,9 +187,11 @@ export default function WalkStage(props: Props) {
       updateClock() {
         if (!this.hasDial || !this.faceTexture) return;
         const minute = ref.current.clock?.minute() ?? STOPPED_MINUTE;
-        if (minute === this.minute) return;
+        const deflection = ref.current.deflection;
+        if (minute === this.minute && deflection === this.lastDeflection) return;
         this.minute = minute;
-        paintHands(this.faceTexture.context, this.part, minute);
+        this.lastDeflection = deflection;
+        paintHands(this.faceTexture.context, this.part, minute, deflection);
         this.faceTexture.refresh();
       }
       wheelKey(frame: number) {

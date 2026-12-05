@@ -7,8 +7,12 @@ export type Mode = "echo" | "first-morning";
 export type SceneTarget = Target | "qi";
 export type SceneAnchor = Point & { id: SceneTarget; place: Place };
 export type MorningChoice = "notice" | "watch" | "listen" | "join";
+export type VisitPlace = "watch" | "inn" | "herbs";
+export type Lead = { id: string; target: SceneTarget; label: string; cost: number };
 export type Morning = {
-  phase: "choose" | "square" | "noon";
+  phase: "choose" | "square" | "noon" | "visit" | "assembly-door";
+  places?: VisitPlace[];
+  leads?: Lead[];
   actors: SceneAnchor[];
   options: { id: MorningChoice; label: string; cost: number }[];
 };
@@ -56,6 +60,8 @@ export type Note = {
 };
 export type Pair = { original: Note; heard?: Note };
 export type Action =
+  | { kind: "visit"; place: VisitPlace }
+  | { kind: "lead"; id: string }
   | { kind: "chooseSquare" }
   | { kind: "morning"; choice: MorningChoice }
   | { kind: "notice" | "inspect" | "search" | "end" | "hear" }

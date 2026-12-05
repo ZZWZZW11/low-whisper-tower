@@ -71,14 +71,15 @@ export class OutdoorWeather {
     const g = this.tex.context;
     g.clearRect(0, 0, bw, bh);
     g.save(); g.translate(-x0, -y0);
-    // At night there is no cloud wash: the lamp pools in the terrain stay lit.
     if (part !== "night") {
       for (const p of this.shadows) {
         const reach = p.w + p.h;
         if (p.x + reach < x0 || p.x - reach > x1 || p.foot + p.h < y0 || p.foot > y1) continue;
         drawCast(g, part, p, directLight(part, t, p.x, p.foot));
       }
-      const bank = cloudBank();
+    }
+    {
+      const bank = cloudBank(part === 'night');
       const firstX = x0 - wrap(x0 - cloudScroll(part, t), CLOUD_W), firstY = y0 - wrap(y0, CLOUD_H);
       g.globalAlpha = skies[part].shade;
       for (let y = firstY; y < y1; y += CLOUD_H) for (let x = firstX; x < x1; x += CLOUD_W) g.drawImage(bank, x, y);
@@ -121,7 +122,7 @@ export class OutdoorWeather {
       const wave = .5 + .5 * Math.sin(t * (night ? 1.15 : 2.1) + seed * 14 + y * .045);
       // Moonlight makes a short, broken ribbon down the inlet, not a sea of blinking pixels.
       const lane = night ? Math.max(.08, 1 - Math.abs(x - (70 + 20 * Math.sin(y / 67))) / 98) : 1;
-      g.globalAlpha = (night ? .48 : .72) * lane * light * (.24 + .76 * wave);
+      g.globalAlpha = (night ? .78 : part === 'morning' ? .84 : .72) * lane * light * (.24 + .76 * wave);
       g.fillStyle = night ? "#c9dee4" : part === "morning" ? "#f2efd0" : "#ffe0a6";
       const len = Math.round(2 + 6 * wave + 3 * wind), xx = Math.round(x + 2 * Math.sin(t * .8 + seed * 9));
       g.fillRect(xx - (len >> 1), y, len, 1);

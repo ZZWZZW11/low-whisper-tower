@@ -673,3 +673,56 @@
 .morning-place p {margin: 0;} .morning-line {white-space: pre-line; line-height: 1.85;}
 .morning-noon {position:absolute; left:50%; top:45%; transform:translate(-50%,-50%); width:min(90vw,390px); padding:20px 24px; background:#19292ff2; border:1px solid var(--rule); box-shadow:0 3px 0 #121e23;}
 .morning-noon small {color:var(--amber);} .morning-noon h2 {font-family:var(--serif);margin:8px 0;} .morning-noon button {background:#2c4047; border:1px solid var(--rule); padding:6px 12px;}
+
+/* Fixed-size corner tiles keep rivets square even on the wide dialogue rail. */
+.echo-game :is(.echo-dateline, .echo-resources, .echo-nav, .echo-end, .echo-quiet,
+  .echo-target, .echo-toast, .morning-noon),
+dialog.echo-modal {
+  border: 6px solid transparent;
+  border-image: url('../ui/clock-plate.svg') 8 fill / 1 stretch;
+  background: transparent;
+  box-shadow: none;
+}
+dialog.echo-modal,
+.echo-game .morning-noon {
+  border-width: 12px;
+}
+.echo-tools button, .echo-game .echo-end { padding-block: 4px; }
+.echo-game :is(.echo-nav, .echo-end, .echo-quiet, .echo-target):hover {
+  background: transparent;
+  filter: brightness(1.18);
+}
+.echo-game .echo-thought {
+  border: 0;
+  border-radius: 0;
+  background: #d6e4df;
+  color: #263e45;
+  box-shadow: -2px 0 #617c82, 2px 0 #617c82, 0 -2px #617c82, 0 2px #617c82;
+}
+.echo-thought:after {
+  bottom: -5px;
+  border-radius: 0;
+  background: #b2c9c6;
+  box-shadow: 3px 4px 0 -1px #d6e4df;
+}
+.echo-game .morning-guide {
+  border: 0;
+  padding: 8px 18px;
+  background: linear-gradient(90deg, #a87649 4px, #dec492 4px 8px, #eee2be 8px);
+  color: #403a2b;
+  clip-path: polygon(0 0, 100% 0, 100% 4px, calc(100% - 4px) 4px,
+    calc(100% - 4px) calc(100% - 4px), calc(100% - 8px) calc(100% - 4px), calc(100% - 8px) 100%, 0 100%);
+}
+.echo-book .echo-leaf {
+  color: #373729;
+  background: #eee3c5;
+  border-block: 2px solid #bdab85;
+  box-shadow: inset -4px 0 #cbbb98;
+}
+.echo-book .echo-leaf + article {
+  background: #e6d8b6;
+  box-shadow: inset 4px 0 #bcab87;
+}
+.echo-leaf :is(.echo-source, .echo-blank, .echo-leaf-no, small) { color: #545643; }
+.echo-leaf .echo-source { border-color: #a89573; }
+.echo-leaf mark { color: #844822; text-decoration-color: currentColor; }

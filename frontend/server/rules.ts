@@ -1,5 +1,7 @@
 import { inSquare } from "../src/echo/shared.ts";
-import { fresh, advance, dirs, type Save } from "../src/roam/world.ts";
+import { fresh, advance, dirs, maps, type Save } from "../src/roam/world.ts";
+import { destinations, visitData } from './leads.ts';
+import type { VisitPlace } from '../src/echo/shared.ts';
 import {
   anchors,
   nearby,
@@ -120,12 +122,13 @@ export function move(s: Game, p: WalkPacket) {
     p.steps.some((f) => !Object.hasOwn(dirs, f))
   )
     throw new RuleError("足迹无效。");
-  if (s.mode === "first-morning" && s.phase !== "square")
+  if (s.mode === "first-morning" && s.phase !== "square" && s.phase !== "visit")
     throw new RuleError("当前不能走动。");
   let pose = s.pose;
   for (const f of p.steps) {
     const next = advance(pose, f);
-    if (s.mode === "first-morning" && !inSquare(next))
+    if (s.phase === 'visit' && next.place !== s.pose.place) throw new RuleError('本段已选地点，不能再去别处。');
+    if (s.mode === "first-morning" && s.phase === 'square' && !inSquare(next))
       throw new RuleError("本段已选钟楼广场，不能前往别处。");
     if (next.place === pose.place && next.x === pose.x && next.y === pose.y)
       throw new RuleError("这条路走不通。");
@@ -275,8 +278,13 @@ const options = [
 ] as const;
 function morningView(s: Game): Morning {
   const phase = s.phase!;
+  if (phase === 'visit') {
+    const { actors, leads } = visitData(s.pose.place as VisitPlace, s.turn, s.notes);
+    return { phase, actors, leads, options: [] };
+  }
   return {
     phase,
+    ...(phase === 'noon' ? { places: destinations(s.turn) } : {}),
     actors: phase === "square" ? morningActors : [],
     options:
       phase === "square"
@@ -288,13 +296,37 @@ function morningView(s: Game): Morning {
   };
 }
 function morningAct(s: Game, a: Action): Result {
+  if (s.phase === 'noon' && a.kind === 'visit' && destinations(s.turn).includes(a.place)) {
+    const door = maps.town.doors.find(d => d.to === a.place)!;
+    s.pose = { v: 1, place: a.place, ...door.land, face: door.face };
+    s.phase = 'visit';
+    return say('本段地点已确定。');
+  }
+  if (s.phase === 'visit') {
+    if (a.kind === 'end') {
+      s.turn++;
+      s.ap = 3;
+      s.phase = s.turn === 5 ? 'assembly-door' : 'noon';
+      return say('这一段的见闻已记下。');
+    }
+    if (a.kind !== 'lead') throw new RuleError('请选择本段的现场行动。');
+    const { available, actors } = visitData(s.pose.place as VisitPlace, s.turn, s.notes);
+    const item = available.find(e => e.id === a.id);
+    if (!item || !actors.some(p => p.id === item.target && Math.abs(p.x-s.pose.x)+Math.abs(p.y-s.pose.y)<=2)) throw new RuleError('请先走近可调查的目标。');
+    const id = `lead:${item.id}`;
+    if (!s.notes.some(n => n.id === id)) {
+      spend(s, item.cost);
+      record(s, note(s, id, item.kind, item.text, item.who));
+    }
+    return say(item.text);
+  }
   if (a.kind === "chooseSquare" && s.phase === "choose") {
     s.phase = "square";
     return say("你走进了钟楼广场。");
   }
   if (s.phase !== "square")
     throw new RuleError(
-      s.phase === "noon" ? "午钟已至，本次试玩到此。" : "请先确认本段地点。",
+      s.phase === "noon" ? "请先确认地点，再继续午钟后的调查。" : "当前阶段不能执行此行动，请确认本段地点。",
     );
   if (a.kind === "end") {
     s.phase = "noon";

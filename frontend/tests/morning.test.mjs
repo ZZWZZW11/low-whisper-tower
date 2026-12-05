@@ -14,6 +14,56 @@ const act = (s, action) => perform(s, action, provider);
 const pick = { kind: "chooseSquare" };
 const choice = (id) => ({ kind: "morning", choice: id });
 
+test('午后两路：走到现场获取有来源的材料，第二日结束在会前', async () => {
+  for (const witness of [false, true]) {
+    const s = newGame('first-morning');
+    const end = () => act(s, { kind: 'end' });
+    const visit = place => act(s, { kind: 'visit', place });
+    async function investigate(id) {
+      const { leads, actors } = view(s).morning;
+      const anchor = actors.find(a => a.id === leads.find(l => l.id === id).target);
+      const map = maps[s.pose.place];
+      for (let y = anchor.y - 2; y <= anchor.y + 2; y++) {
+        for (let x = anchor.x - 2; x <= anchor.x + 2; x++) {
+          if (Math.abs(x-anchor.x)+Math.abs(y-anchor.y)>2) continue;
+          const steps = path(map, s.pose, { x, y });
+          if (!steps.length && (s.pose.x !== x || s.pose.y !== y)) continue;
+          move(s, {start:s.pose, steps});
+          await act(s, { kind:'lead', id });
+          const ap = s.ap, count = s.notes.length;
+          await act(s, { kind:'lead', id });
+          assert.equal(s.ap, ap);
+          assert.equal(s.notes.length, count);
+          return;
+        }
+      }
+      assert.fail(`目标不可达: ${id}`);
+    }
+    await act(s, pick);
+    await end();
+    await visit(witness ? 'inn' : 'watch');
+    await assert.rejects(visit('inn'));
+    await assert.rejects(act(s, { kind:'lead', id:'admit' }));
+    await investigate(witness ? 'witness' : 'page');
+    if (!witness) await investigate('file-page');
+    await end();
+    await visit('inn');
+    if (!witness) await investigate('flask');
+    await end();
+    await visit('watch');
+    await investigate(witness ? 'admit' : 'file-flask');
+    await end();
+    await visit('herbs');
+    await investigate('seal');
+    await end();
+    assert.equal(s.turn, 5);
+    assert.equal(view(s).morning.phase, 'assembly-door');
+    assert.equal(s.notes.some(n => n.id === 'lead:witness'), witness);
+    assert.equal(s.notes.some(n => n.id === 'lead:file-flask'), !witness);
+    await assert.rejects(end());
+  }
+});
+
 test("首晨只投影已经获准的场景；不在场不能读，旁观不是偷听，重听不扣点", async () => {
   const s = newGame("first-morning");
   assert.deepEqual(view(s).morning.actors, []);

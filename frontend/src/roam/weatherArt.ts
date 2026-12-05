@@ -34,17 +34,21 @@ export function drawCast(g: G, part: Daypart, p: Caster, light: number) {
   g.globalAlpha = opacity;
 }
 
-let bank: HTMLCanvasElement | undefined;
-export function cloudBank() {
-  if (bank) return bank;
-  bank = surface(CLOUD_W, CLOUD_H);
+const banks = new Map<boolean, HTMLCanvasElement>();
+export function cloudBank(moonlight = false) {
+  const cached = banks.get(moonlight);
+  if (cached) return cached;
+  const bank = surface(CLOUD_W, CLOUD_H);
   const g = bank.getContext("2d")!, im = g.createImageData(CLOUD_W, CLOUD_H);
   for (let y = 0; y < CLOUD_H; y++) for (let x = 0; x < CLOUD_W; x++) {
     const i = (y * CLOUD_W + x) * 4;
-    im.data[i] = 51; im.data[i + 1] = 65; im.data[i + 2] = 82;
-    im.data[i + 3] = Math.round(255 * coverAtRest(x, y));
+    im.data[i] = moonlight ? 155 : 51; im.data[i + 1] = moonlight ? 191 : 65; im.data[i + 2] = moonlight ? 216 : 82;
+    const cover = coverAtRest(x, y);
+    // The base night palette is the overcast floor; light leaks through the gaps.
+    im.data[i + 3] = Math.round(255 * (moonlight ? (1 - cover) ** 2 : cover));
   }
   g.putImageData(im, 0, 0);
+  banks.set(moonlight, bank);
   return bank;
 }
 
@@ -114,20 +118,28 @@ function skyPlate(part: Daypart) {
     const v = y - 21, angle = x / c.width * Math.PI * 2;
     const cover = coverAtRest(x * 2, PLAZA_Y + v * 5);
     const axis = 2.2 * Math.sin(angle * 2 - .9) + 1.4 * Math.cos(angle * 4);
-    const upper = (thick ? 10 : 4) + (thick ? 9 : 4) * (.5 + .5 * Math.sin(3 * angle + .9));
+     const upper = (thick ? 10 : night ? 5 : 7) + (thick ? 9 : 6) * (.5 + .5 * Math.sin(3 * angle + .9));
     const contour = 1 - Math.abs(v - axis) / ((v < axis ? upper : thick ? 10 : 5) * (.24 + .76 * cover));
-    const opacity = Math.round(Math.min(1, Math.max(0, contour) * 3) * cover * (thick ? .94 : night ? .71 : .53) * 17) / 17;
+    const opacity = Math.round(Math.min(1, Math.max(0, contour) * 3) * cover * (thick ? .94 : night ? .85 : .82) * 17) / 17;
     if (!opacity) continue;
     g.globalAlpha = opacity;
-    g.fillStyle = night ? (v < axis ? "#8298a8" : "#586d82") : thick ?
+    g.fillStyle = night ? (v < axis && contour < .34 ? '#a6bac9' : v < axis ? "#7c91a5" : "#50647d") : thick ?
       (contour < .28 && v < axis ? "#ffe0af" : v < axis - 2 ? "#ecd2b2" : v < axis + 2 ? "#cbbda9" : "#a8aaaa") :
-      (v < axis ? "#f1e9cc" : "#c2ccbe");
+      (v < axis && contour < .34 ? '#fff0c9' : v < axis ? "#efe4c4" : "#b6c4bd");
     g.fillRect(x, y, 1, 1);
   }
   clouds.set(part, c); return c;
 }
 export function skyClouds(g: G, part: Daypart, t: number) {
   const plate = skyPlate(part), [sx, sy] = luminary[part];
+  if (part !== 'afternoon') {
+    // A thinner, slower bank at another height gives the main cloud a readable drift.
+    const width = 176, height = 20;
+    const far = Math.floor(wrap(67 + t * (part === 'morning' ? 5 : 3), width));
+    g.save(); g.globalAlpha *= part === 'morning' ? .42 : .33;
+    for (let x = far - width; x < 480; x += width) g.drawImage(plate, x, sy - 28, width, height);
+    g.restore();
+  }
   const offset = Math.round(wrap(sx + (cloudScroll(part, t) - PLAZA_X) / 2, plate.width));
   for (let x = offset - plate.width; x < 480; x += plate.width) g.drawImage(plate, x, sy - 21);
 }

@@ -2,6 +2,8 @@ import type { Daypart } from "./daylight.ts";
 
 // Minutes after midnight. This clock belongs to the preview, not the story calendar.
 export const STOPPED_MINUTE = 3 * 60 + 12;
+// Both dials start at six o'clock. Negative SVG rotation moves the bob right.
+export const deflectionRotation = (danger: number) => -Math.min(100, Math.max(0, danger));
 const ranges: Record<Daypart, readonly [number, number]> = {
   morning: [8 * 60, 12 * 60 - 1],
   afternoon: [15 * 60 + 12, 18 * 60 - 1],

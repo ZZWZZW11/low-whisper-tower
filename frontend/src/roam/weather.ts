@@ -7,9 +7,9 @@ export const wrap = (v: number, span: number) => ((v % span) + span) % span;
 const clamp = (v: number) => Math.max(0, Math.min(1, v));
 const smooth = (v: number) => { const k = clamp(v); return k * k * (3 - 2 * k); };
 export const skies = {
-  morning:   { speed: 14, extinction: .56, shade: .16, wind: .75, gustPeriod: 10, still: 4.5 },
+  morning:   { speed: 31, extinction: .82, shade: .34, wind: .75, gustPeriod: 10, still: 4.5 },
   afternoon: { speed: 56, extinction: .83, shade: .32, wind: 1,   gustPeriod: 8,  still: 4.25 },
-  night:     { speed: 8,  extinction: .64, shade: 0,   wind: .38, gustPeriod: 14, still: 6.5 },
+  night:     { speed: 23, extinction: .85, shade: .19, wind: .38, gustPeriod: 14, still: 6.5 },
 } as const;
 
 let field: Uint8Array | undefined;

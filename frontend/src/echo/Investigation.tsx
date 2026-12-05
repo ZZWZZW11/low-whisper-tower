@@ -2,8 +2,9 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { WeatherClock } from "../roam/weather";
 import WalkStage from "../roam/WalkStage";
 import { LightDial } from "../roam/LightDial";
+import { deflectionRotation } from '../roam/roamClock';
 import { daylight, dayparts, type Daypart } from "../roam/daylight";
-import { names, type Save } from "../roam/world";
+import { maps, names, type Save } from "../roam/world";
 import {
   parts,
   stamp,
@@ -22,7 +23,7 @@ import {
 import { command, getState, makeCommand, subscribe, Trail } from "./client";
 import { Journal, Modal, Portrait, Seal } from "./panels";
 import "./echo.css";
-type Panel = "debate" | Target | "journal" | "end" | "pause" | null;
+type Panel = "debate" | SceneTarget | "journal" | "end" | "pause" | null;
 export function Investigation(p: {
   weather: WeatherClock;
   initial: Envelope;
@@ -80,7 +81,16 @@ export function Investigation(p: {
       mode,
     );
   const attune = (e: Envelope) => {
-    setV((old) => (e.view.revision >= old.revision ? e.view : old));
+    if (e.view.revision < vref.current.revision) return;
+    if (e.view.morning?.phase === 'visit' && (local.current.place !== e.pose.place || vref.current.morning?.phase !== 'visit')) {
+      trail.current!.relocate(e.pose);
+      local.current = e.pose;
+      setOrigin(e.pose);
+      setPose(e.pose);
+      rebase(k => k + 1);
+    }
+    vref.current = e.view;
+    setV(e.view);
   };
   useEffect(() => {
     const detach = subscribe(attune, mode);
@@ -119,7 +129,6 @@ export function Investigation(p: {
       pending.current = c;
       const e = await command(c, mode);
       pending.current = null;
-      vref.current = e.view;
       attune(e);
       if (generation.current !== turn) return false;
       setLine(e.result);
@@ -127,7 +136,7 @@ export function Investigation(p: {
         setSaid(a.text);
         setDrafts((d) => ({ ...d, [a.npc]: "" }));
       }
-      if (a.kind === "end") {
+      if (a.kind === "end" || a.kind === "visit") {
         close();
       }
       if (a.kind === "hear") newHeard(true);
@@ -153,7 +162,7 @@ export function Investigation(p: {
     if (
       k === "end" &&
       mode === "first-morning" &&
-      vref.current.morning?.phase !== "square"
+      !['square','visit'].includes(vref.current.morning?.phase ?? '')
     )
       return;
     generation.current++;
@@ -214,11 +223,12 @@ export function Investigation(p: {
     cost = npc ? talkCost(v, npc) : 0;
   const morning = v.morning;
   const sceneAction = (id: SceneTarget) => {
-    if (morning && (id === "qi" || id === "bai")) open("debate");
+    if (morning?.phase === 'visit') open(id);
+    else if (morning && (id === "qi" || id === "bai")) open("debate");
     else if (id !== "qi") open(id);
   };
   const label = (id: SceneTarget) =>
-    morning
+    morning?.phase === 'visit' ? (isNpc(id) ? people[id].name : id === 'qi' ? '戚守' : '值班簿') : morning
       ? id === "notice"
         ? "查看告示"
         : id === "bai"
@@ -257,6 +267,7 @@ export function Investigation(p: {
   return (
     <div className="echo-game" data-light={part}>
       <WalkStage
+        deflection={v.danger}
         weather={p.weather}
         key={stageKey}
         initial={origin}
@@ -267,13 +278,13 @@ export function Investigation(p: {
           p.locked ||
           !!panel ||
           busy ||
-          (!!morning && morning.phase !== "square")
+          (!!morning && morning.phase !== "square" && morning.phase !== 'visit')
         }
         save={persist}
         step={(f) => trail.current!.add(f)}
         home={() => open("pause")}
-        allowStep={morning ? inSquare : undefined}
-        onBoundary={() => warn("本段已选钟楼广场。下个时段才能前往别处。")}
+        allowStep={morning?.phase === 'visit' ? next => !maps[next.place].doors.some(d => d.x === next.x && d.y === next.y) : morning ? inSquare : undefined}
+        onBoundary={() => warn("本段已选地点。下个时段才能前往别处。")}
         ui={{
           turn: v.turn,
           actors: morning?.actors,
@@ -288,7 +299,7 @@ export function Investigation(p: {
         <div className="echo-dateline">
           <Seal icon="bell" />
           <span>
-            {morning ? `首晨试玩 ｜ ${stamp(v.turn)} ｜ 钟楼广场` : clock}
+            {clock}
           </span>
         </div>
         <div className="echo-resources" aria-label="玩家状态">
@@ -313,7 +324,7 @@ export function Investigation(p: {
               aria-hidden="true"
             >
               <path d="M2 15q10 10 20 0M3 14l2 2m7 2v2m7-4 2-2" />
-              <g transform={`rotate(${(v.danger / 100) * 75 - 7} 12 3)`}>
+              <g transform={`rotate(${deflectionRotation(v.danger)} 12 3)`}>
                 <path d="M12 3v10" />
                 <circle cx="12" cy="15" r="2" />
               </g>
@@ -340,7 +351,8 @@ export function Investigation(p: {
             白芷和戚守在钟下争执。靠近按 E；公告栏在广场西侧。
           </div>
         )}
-        {morning?.phase === "noon" ? (
+        {morning?.phase === 'visit' && <div className="morning-guide">{pose.place === 'watch' ? '走近值班桌查簿，或找巡查员核对物件。' : pose.place === 'inn' ? '去柜台找柳三娘，核对那晚的见闻。' : '去药柜旁找白芷，查看封签。'}</div>}
+        {morning?.phase === "noon" || morning?.phase === 'assembly-door' ? (
           <button className="echo-end" onClick={() => void home()}>
             返回木牌
           </button>
@@ -367,7 +379,7 @@ export function Investigation(p: {
             <h3>钟楼广场</h3>
             <p>钥匙协查告示刚贴出。白芷拦住了提灯的守夜人。</p>
           </div>
-          <p>本段只能留在一处。此次开放广场，试玩到午钟为止。</p>
+          <p>本段只能留在广场。午钟后，可去巡查所或酒馆追查。</p>
           {error && <p role="alert">{error}</p>}
           <div className="echo-actions">
             <button disabled={busy} onClick={() => void home()}>
@@ -383,16 +395,22 @@ export function Investigation(p: {
           </div>
         </Modal>
       )}
-      {morning?.phase === "noon" && !panel && !p.locked && (
-        <section className="morning-noon" aria-label="午钟收尾">
-          <small>第 1 日 · 午钟</small>
-          <h2>晨间手记已封存</h2>
-          <p>
-            本次首晨试玩到此。你留下了 {v.notes.length}{" "}
-            条记录；没听过的话不会补写进来。
-          </p>
+      {(morning?.phase === "noon" || morning?.phase === 'assembly-door') && !panel && !p.locked && (
+        <section className="morning-noon" aria-label="调查行程">
+          <small>{stamp(v.turn)}　/　调查行程</small>
+          <h2>{morning.phase === 'assembly-door' ? '集会将启' : '这一段，去哪里？'}</h2>
+          <p>{morning.phase === 'assembly-door' ? '调查到此告一段落。集会尚未开放，可以翻看自己的会前记录。' : '巡查所核班次，酒馆访证人。选定后，本段不能改去别处。'}</p>
+          <div className="echo-actions">{morning.places?.map(place => <button key={place} disabled={busy} onClick={() => void run({kind:'visit', place})}>确认去{names[place]}</button>)}</div>
           <button onClick={() => open("journal")}>翻开调查笔记 J</button>
         </section>
+      )}
+      {morning?.phase === 'visit' && panel && morning.actors.some(a => a.id === panel) && (
+        <Modal label="现场调查" onClose={closed}>
+          <small>{clock}　/　现场调查</small><h2>{label(panel as SceneTarget)}</h2>
+          <p className="morning-line" aria-live="polite">{line?.text ?? (morning.leads?.some(o => o.target === panel) ? '选择要核对的事。重看已经取得的记录不耗行动。' : '手上还没有能与他核对的线索。')}</p>
+          <div className="echo-actions">{morning.leads?.filter(o => o.target === panel).map(o => <button key={o.id} disabled={busy || o.cost > v.ap} onClick={() => void run({kind:'lead',id:o.id})}>{o.label} · {o.cost ? `${o.cost} 行动` : '重看免费'}</button>)}<button disabled={busy} onClick={closed}>收起</button></div>
+          {error && <p role="alert">{error}</p>}
+        </Modal>
       )}
       {morning && (panel === "debate" || panel === "notice") && (
         <Modal
@@ -635,11 +653,11 @@ export function Investigation(p: {
           </div>
         </Modal>
       )}
-      {panel === "end" && (!morning || morning.phase === "square") && (
+      {panel === "end" && (!morning || morning.phase === "square" || morning.phase === 'visit') && (
         <Modal label="结束本段" onClose={closed}>
           <small>{stamp(v.turn)}</small>
-          <h2>{morning ? "让午钟响起？" : "让这一段过去？"}</h2>
-          {morning && <p>离开后不能补听晨间争执；午钟为本次试玩终点。</p>}
+          <h2>让这一段过去？</h2>
+          {morning && <p>已记下的线索会保留，错过的见闻不会补写。</p>}
           {error && <p role="alert">{error}</p>}
           <p className="echo-copy">
             尚余 {v.ap} 行动，不会留到下一段。进入{parts[(v.turn + 1) % 3]}

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40" shape-rendering="crispEdges">
+  <!-- Nine-slice rail. Only the middle of each straight plank repeats. -->
+  <path fill="#392e24" d="M4 0h32v2h2v2h2v32h-2v2h-2v2H4v-2H2v-2H0V4h2V2h2z"/>
+  <path fill="#9a6843" d="M4 2h32v2h2v32h-2v2H4v-2H2V4h2z"/>
+  <path fill="#c59560" d="M4 2h32v2H4zM2 4h2v32H2z"/>
+  <path fill="#70482e" d="M36 4h2v32h-2zM4 36h32v2H4zM13 4h5v1h-5zm9 1h6v1h-6zM4 16h1v6H4zM34 21h1v7h-1zM14 34h9v1h-9z"/>
+  <path fill="#513d2b" d="M8 6h24v2h2v24h-2v2H8v-2H6V8h2z"/>
+  <path fill="#d9b477" d="M9 8h22v1h1v22h-1v1H9v-1H8V9h1z"/>
+  <path fill="#f7ecd0" d="M10 9h20v1h1v20h-1v1H10v-1H9V10h1z"/>
+  <path fill="#453628" d="M4 4h3v3H4zm29 0h3v3h-3zM4 33h3v3H4zm29 0h3v3h-3z"/>
+  <path fill="#f2d397" d="M4 4h2v2H4zm29 0h2v2h-2zM4 33h2v2H4zm29 0h2v2h-2z"/>
+</svg>

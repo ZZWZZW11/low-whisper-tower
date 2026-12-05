@@ -10,7 +10,7 @@ import { daylight, facadeLights, facadePanes, lampsOf, postsOf, roomWindows, str
 import { fixture, lightPool, pigment } from "./lightArt";
 import { CLOUD_H, CLOUD_W, cloudScroll, directLight, skies, windAt, wrap, type WeatherClock } from "./weather";
 import { cloudBank, drawCast, luminary, mist, pineLight, PLAZA_X, PLAZA_Y, skyClouds, type Caster } from "./weatherArt";
-import { dial, handAngles, handMount, STOPPED_MINUTE, type RoamClock } from "./roamClock";
+import { deflectionRotation, dial, handAngles, handMount, STOPPED_MINUTE, type RoamClock } from "./roamClock";
 import { fieldNoise as noise, pinePose } from "./ambientModel";
 import { pineStrip } from "./pineArt";
 // All pigments, building silhouettes and low-resolution textures are drawn locally.
@@ -193,10 +193,19 @@ export function hands(g: G, x: number, y: number, rad: number, minute = STOPPED_
   r(g, x, y, 1, 1, "#e2c28d");
 }
 // One small mutable map texture; advancing a minute never creates or rebuilds a map plate.
-export function paintHands(g: G, part: Daypart, minute: number) {
+export function paintHands(g: G, part: Daypart, minute: number, deflection?: number) {
   tones.set(g, part);
   g.clearRect(0, 0, 2 * dial.r, 2 * dial.r);
   hands(g, dial.r, dial.r, dial.r, minute);
+  if (deflection !== undefined) {
+    const angle = deflectionRotation(deflection) * Math.PI / 180;
+    const x = Math.round(dial.r - Math.sin(angle) * (dial.r - 3));
+    const y = Math.round(dial.r + Math.cos(angle) * (dial.r - 3));
+    line(g, dial.r, dial.r, x, y, '#95502e');
+    oval(g, x, y, 2, 2, '#71432e');
+    r(g, x - 1, y - 1, 2, 2, '#d39a59');
+    r(g, dial.r, dial.r, 1, 1, paper);
+  }
 }
 function tower(g: G, x: number, y: number, w: number, h: number) {
   g.save();
@@ -308,12 +317,36 @@ function house(
   r(g, doorX - 7, yy - dh, 3, dh - 4, "#65533e");
   r(g, doorX - 11, yy - 5, 23, 3, "#d0bc95");
   r(g, doorX - 13, yy - 2, 27, 2, "#9d967d");
+  // A polished middle tread, with darker stone and moss at the sheltered ends.
+  r(g, doorX - 5, yy - 4, 11, 2, '#ded0ae');
+  r(g, x + 5, yy - 2, Math.max(2, doorX - x - 20), 2, '#5e695a');
+  r(g, x + 8, yy - 3, 6, 1, '#82906f');
   if (label) sign(g, doorX, yy - dh - 21, label, id === "herbs");
   if (id === "inn") {
-    r(g, x + w - 8, wy - 2, 16, 3, timber);
-    r(g, x + w + 3, wy, 1, 5, timber);
-    r(g, x + w - 1, wy + 4, 9, 16, "#9b6045");
-    r(g, x + w + 2, wy + 7, 2, 8, "#e3c989");
+    const sx = x + w - 8;
+    r(g, sx, wy - 2, 18, 3, timber);
+    r(g, sx + 3, wy + 1, 1, 5, ink);
+    r(g, sx + 13, wy + 1, 1, 5, ink);
+    // Split lip, bowl, and short foot: a cup even without its lettering.
+    r(g, sx, wy + 6, 10, 3, honey);
+    r(g, sx + 13, wy + 6, 4, 3, honey);
+    r(g, sx + 1, wy + 9, 15, 4, '#956744');
+    r(g, sx + 3, wy + 13, 11, 3, beam);
+    r(g, sx + 7, wy + 16, 3, 2, timber);
+    r(g, sx + 4, wy + 18, 9, 2, honey);
+  } else if (id === 'herbs') {
+    r(g, x + 3, wy - 1, 21, 2, timber);
+    for (const [offset, length] of [[5, 7], [12, 4], [19, 9]]) {
+      r(g, x + offset, wy + 1, 1, length, honey);
+      r(g, x + offset - 2, wy + length, 5, 5, '#55664b');
+      r(g, x + offset, wy + length + 2, 3, 5, '#899265');
+    }
+  } else if (id === 'watch') {
+    r(g, doorX + 13, yy - dh - 5, 11, 2, ink);
+    r(g, doorX + 21, yy - dh - 3, 1, 4, ink);
+    panel(g, doorX + 17, yy - dh + 1, 9, 11, '#bba67b', '#90978a');
+    r(g, doorX + 21, yy - dh + 3, 1, 7, slate);
+    r(g, doorX - 14, yy, 29, 2, '#767a70');
   }
 }
 function titlePine(g: G, x: number, y: number, w: number, h: number, part: Daypart, frame: number) {
@@ -356,6 +389,7 @@ function ground(g: G, m: MapDef) {
         t = m.ground[j * m.w + i],
         x = i * TILE,
         y = j * TILE;
+      const wornLane = m.id === 'town' && ((i >= 20 && i <= 44 && Math.abs(j - 23) <= (n > .58 ? 1 : 0)) || (Math.abs(i - 20) < 1 && j >= 20 && j <= 23));
       r(g, x, y, 16, 16, floors[t]);
       if (t === "square" || t === "flag") {
         const base =
@@ -377,6 +411,7 @@ function ground(g: G, m: MapDef) {
                 base[Math.floor(noise(i * 3 + z, j + k) * 3)],
               );
               if (n > 0.77) r(g, x + a, y + k * 8 + 1, b - a, 1, "#c0c2af");
+              if (wornLane && b - a > 5) r(g, x + a + 2, y + k * 8 + 2, b - a - 4, 3, '#bcc0af');
             }
           }
         }
@@ -418,6 +453,10 @@ function ground(g: G, m: MapDef) {
         );
         r(g, x + 5, y + 12, n * 8, 1, "#627f7b");
       } else if (t === "road") {
+        if (wornLane) {
+          r(g, x + 1 + n * 3, y + n * 4, 9 + n * 3, 4, '#cbbb99');
+          r(g, x + 4, y + 3 + n * 4, 7, 1, '#d0c3a3');
+        }
         r(g, x + 2 + n * 8, y + 4 + n * 5, 4, 1, "#c5ba99");
         r(g, x + 8, y + 12, n * 6, 1, "#a2997e");
       } else if (t === "wall") {
@@ -442,7 +481,11 @@ function item(g: G, p: Prop, m: MapDef) {
     return;
   }
   // Furniture shadows are part of the object sprite; its foot rectangle remains the collision source.
-  r(g, x + 2, y + h - 4, w - 2, 5, "#777663");
+  if (k === 'barrels') {
+    for (let i = 0; i < w; i += 16) oval(g, x + i + 8, y + h - 1, 6, 2, '#615f4f');
+  } else if (k === 'bench' || k === 'stool') {
+    for (const foot of [3, w - 6]) r(g, x + foot - 1, y + h, 6, 2, '#625f50');
+  } else r(g, x + 2, y + h - 4, w - 2, 5, "#777663");
   if (
     k === "bench" ||
     k === "stool" ||
@@ -458,6 +501,7 @@ function item(g: G, p: Prop, m: MapDef) {
     if (k === "bench") {
       r(g, x + 1, y, w - 2, 3, "#c3a075");
       r(g, x + 1, y + 4, w - 2, 2, timber);
+      r(g, x + 7, y + 2, Math.floor(w / 3), 1, '#d4ad7d');
     }
     if (k === "rack") {
       for (let a = 4; a < w - 4; a += 6) {
@@ -1024,6 +1068,8 @@ function drawTitle(g: G, plates: Backdrop, part: Daypart, t: number, still: bool
   g.drawImage(plates.valley, 0, 0);
   if (part !== "night") {
     for (const p of titleCasts) drawCast(g, part, p, directLight(part, t, landscapeX(p.x), landscapeY(p.foot)));
+  }
+  {
     // The valley floor begins at the far bank. Don't create a screen-wide rectangular shadow edge.
     g.save(); g.beginPath(); g.moveTo(0, 191); g.lineTo(265, 151); g.lineTo(480, 163);
     g.lineTo(480, 270); g.lineTo(0, 270); g.closePath(); g.clip();
@@ -1031,7 +1077,7 @@ function drawTitle(g: G, plates: Backdrop, part: Daypart, t: number, still: bool
     const bw = CLOUD_W / 2, bh = CLOUD_H / 2, dx = wrap(337 + (cloudScroll(part, t) - PLAZA_X) / 2, bw);
     const dy = Math.round(163 - PLAZA_Y / 2);
     for (let x = Math.round(dx) - bw; x < 480; x += bw) for (let y = dy; y < 270; y += bh)
-      g.drawImage(cloudBank(), x, y, bw, bh);
+      g.drawImage(cloudBank(part === 'night'), x, y, bw, bh);
     g.restore();
   }
   g.drawImage(plates.buildings, 0, 0);
