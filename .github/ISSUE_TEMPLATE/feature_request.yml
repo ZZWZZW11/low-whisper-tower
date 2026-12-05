@@ -1,0 +1,38 @@
+name: 功能需求
+description: 提出游戏功能、系统或体验需求
+title: "[Feature] "
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: 任务目标
+      description: 希望解决什么问题，玩家或团队能观察到什么结果？
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: 问题描述与相关背景
+      description: 请提供规则书章节、项目资料或现有实现作为依据。
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 预期结果
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: 验收标准
+      description: 怎样判断任务完成？
+    validations:
+      required: true
+  - type: textarea
+    id: impact
+    attributes:
+      label: 影响范围
+      description: 涉及哪些中心、文件或系统？是否需要协作？
+    validations:
+      required: false

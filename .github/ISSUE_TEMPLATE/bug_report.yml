@@ -1,0 +1,49 @@
+name: Bug 反馈
+description: 报告游戏、工具或协作流程中的问题
+title: "[Bug] "
+body:
+  - type: textarea
+    id: issue
+    attributes:
+      label: 问题描述
+      description: 实际发生了什么？
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: 复现步骤
+      description: 请按顺序列出操作步骤。
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 预期结果
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际结果
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: 环境信息
+      description: 浏览器、设备、分支、提交或模型版本（如适用）。
+    validations:
+      required: false
+  - type: textarea
+    id: evidence
+    attributes:
+      label: 日志、截图或补充背景
+    validations:
+      required: false
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: 修复验收标准
+    validations:
+      required: true

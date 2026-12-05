@@ -1,0 +1,41 @@
+name: 优化建议
+description: 提出体验、性能、流程或质量改进
+title: "[Improvement] "
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: 优化目标
+    validations:
+      required: true
+  - type: textarea
+    id: current
+    attributes:
+      label: 当前问题与相关背景
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 改进建议
+    validations:
+      required: true
+  - type: textarea
+    id: benefit
+    attributes:
+      label: 预期结果与收益
+      description: 对玩家体验、开发效率、稳定性或协作有什么改善？
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: 验收标准
+    validations:
+      required: true
+  - type: textarea
+    id: impact
+    attributes:
+      label: 影响范围
+    validations:
+      required: false
