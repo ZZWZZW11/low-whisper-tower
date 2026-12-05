@@ -1,5 +1,7 @@
 # 低语钟楼后端 demo：设计与迭代方式
 
+> **前端同事先读 [`docs/frontend-api.md`](docs/frontend-api.md) 开头的「前端必读」。**最重要的一条：开局先请求玩家输入大模型密钥（`POST /api/agent/key`），拿到 `session` 之后才能玩。
+
 本目录是我本地的迭代环境，不是团队仓库。迭代到最优版本后，才把后端代码推进团队仓库。
 
 ## 目标
@@ -12,7 +14,7 @@
 - TypeScript，用 Node 自带的类型剥离直接运行（只用可擦除语法：不用 enum、namespace、参数属性）。没有构建步骤。
 - 零第三方依赖。持久化预留 `node:sqlite`，首轮用内存加 JSON 快照。
 - 测试用 `node --test`。
-- 对应团队决定：Node.js + TypeScript，SQLite，WebSocket。WebSocket 先不做，最简前端用 HTTP 加轮询，之后再换。
+- 对应团队决定：Node.js + TypeScript，SQLite，WebSocket。WebSocket 先不做，用 HTTP 加轮询，之后再换。前端由前端同事做，仓库里不带页面。
 
 ## 目录
 
@@ -25,7 +27,7 @@ src/
   api/         对外接口层，只下发玩家可见状态
 agent/         模型接口，单独一块，由用户填写，见 agent/README.md
 data/          JSON 配置：角色、地点、物件、行动、事件、结局、参数
-scripts/       autoplay.ts 自动玩家，serve.ts 最简前端
+scripts/       autoplay.ts 自动玩家，serve.ts HTTP 服务，replay.ts 录像重放
 tests/         单元测试和第 19 块验收
 runs/          每轮游玩记录（日志、回放、指标）
 docs/          decisions.md 和 iteration-log.md
@@ -42,7 +44,7 @@ docs/          decisions.md 和 iteration-log.md
 
 ## 迭代方式（用户 2026-12-05 指定）
 
-1. 我自己完整玩一局，用自动玩家加最简前端。
+1. 我自己完整玩一局，用自动玩家。
 2. 记录游玩过程：逐段日志、每段状态前后值、指标。
 3. 对照 v0.8 和第 19 块，找出不足：规则违反、数值失衡、体验问题、代码缺陷。
 4. 给出具体数值和代码调试方向，优化代码，调整数值。
@@ -59,7 +61,7 @@ docs/          decisions.md 和 iteration-log.md
 3. 规则：怀疑与证据、心理、谣言、集会、夜间、终局。
 4. 引擎：时段推进、玩家动作、对话、NPC 决策。
 5. agent：类型、假模型、真实模型占位。
-6. 自动玩家和最简前端。
+6. 自动玩家。
 7. 把第 19 块两遍推演写成测试。
 
 之后按迭代方式进行。
@@ -68,4 +70,4 @@ docs/          decisions.md 和 iteration-log.md
 
 - 规则依据 v0.8 和 `docs/decisions.md`。冲突时以团队仓库为准。
 - 不创建团队仓库的任何文件。最后上传时，只写用户分配给我的后端目录。
-- 前端只做最简陋版本，用来看结果，不是交付物。
+- 前端不在这里做。仓库里不带页面，对接方式见 `docs/frontend-api.md` 开头的「前端必读」。

@@ -2,6 +2,32 @@
 
 给前端和美术看：玩家每一段能点什么、点了之后后端返回什么、前三天会遇到哪些剧情节点。以后端代码为准，本文件不是规则书。
 
+## 前端必读
+
+**1. 先请求玩家输入密钥，通过后才能开始游戏。**后端不保存密钥，每次服务重启都要重新输入；没有通过验证，除 `GET /api/agent` 和 `POST /api/agent/key` 外的所有接口都返回 401。流程：
+
+1. `GET /api/agent`：看 `verified`、`configFilled`、`provider`、`model`。`configFilled` 为 false 说明服务端的 `agent/config.json` 没填好 `baseUrl` 和 `model`，提示去填，不要让玩家输入密钥。
+2. 弹出密钥输入界面，**只有一个密钥输入框**。服务地址和模型名由后端的 `agent/config.json` 提供，前端只读出来给玩家核对，不让改。
+3. `POST /api/agent/key`，体 `{"key":"…"}`。后端先向模型接口发一句无关的测试请求，收到模型回复才算通过。成功返回 `{ok:true, session, agent, time, started}`；失败返回 `{ok:false, msg}`，`msg` 原样显示，让玩家重试（地址不对、密钥错、超时都很常见）。验证**不重开局**，`started` 表示这一局已经玩过，可以显示「继续」。
+4. 之后每个请求（`view`、所有行动、`/dev/replay`）都带头 `Authorization: Bearer <session>`。任何接口返回 401 就回到密钥界面重新验证。
+
+要点：
+- 密钥只发给 `POST /api/agent/key` 这一个请求，**不要**存进 `localStorage`、cookie、URL、日志，也不要放进别的请求。`session` 是后端签发的随机通行证，不是密钥，可以放在 `sessionStorage` 用于刷新续玩。
+- 后端把密钥只放在进程内存里：不写文件，不进录像，任何接口都不会返回它，错误信息里会打码。另一个浏览器验证成功会替换旧的 `session`（当前是单人单局）。
+- 验证通过之后，NPC 的台词走真实模型。模型超时或输出不合格，那一句会回到保底台词，游戏不中断。每句对话的 `result.data.source` 是 `model` 或 `fallback`（`data.reason` 是原因），可以显示出来。`GET /api/agent`（已验证时）的 `stats`（`calls`、`ok`、`fallback`、`invalid`）能看出模型有没有真的在工作。
+
+**2. 对话回话带状态标签，要展示。**`talk` 的 `result.data` 里有 `tag`（说实话、在撒谎、不想搭理你、如实转述、不清楚、回应）和 `stance`，`result.msg` 里已经带了 `【标签】`。标签对玩家完全可信。只显示 `data.say` 会丢掉标签。
+
+**3. 玩家输入最多 100 字**，输入框直接限制。超过后端会拒绝，不扣行动点。
+
+**4. 对话、结束本段、集会表态需要等待。**请求返回前把按钮禁用。等待期间发来的其他操作返回 `ok=false`「上一个操作还在结算，请稍等」，这不是错误，提示一下就行。
+
+**5. 每个请求带 `rid`**，重复的 `rid` 只执行一次。
+
+**6. `/dev/replay` 含 NPC 私有数值，玩家端不要请求。**
+
+**7. 启动后端：**`node scripts/serve.ts 8787`（Node ≥ 24，原生运行 TypeScript，不需要构建）。先照 `agent/config.example.json` 复制出 `agent/config.json`，填 `baseUrl` 和 `model`，`apiKey` 留空。这个文件不进仓库。
+
 ## 通信
 
 正式七日局入口先读 `GET /api/agent`。未验证时只返回模型配置状态与服务标识。将玩家输入的 `key` 通过 `POST /api/agent/key` 测试；成功返回 `{ok, session, time, started, agent}`，失败返回 `{ok:false,msg}`。验证不重开，不写入行动录像。读取 `view`、提交行动均须带 `Authorization: Bearer <session>`；401 时回到密钥页。模型密钥不得充当通行证。开发回放同样要求验证，正式玩家端不请求它。

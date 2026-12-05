@@ -3,7 +3,7 @@
   "version": "0.0.1",
   "private": true,
   "type": "module",
-  "description": "低语钟楼后端本地 demo：规则层、模拟玩家、最简前端、迭代记录",
+  "description": "低语钟楼后端本地 demo：规则层、模拟玩家、HTTP 接口、迭代记录",
   "scripts": {
     "test": "node --test tests/",
     "play": "node scripts/autoplay.ts",

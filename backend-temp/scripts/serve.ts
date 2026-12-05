@@ -3,7 +3,7 @@
 import { createServer } from "node:http";
 import { randomBytes } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Game } from "../src/engine/game.ts";
@@ -78,7 +78,12 @@ async function handle(op: string, b: Record<string, unknown>): Promise<unknown> 
 createServer(async (req, res) => {
   try {
     const url = new URL(req.url ?? "/", "http://x");
-    if (req.method === "GET" && url.pathname === "/") return send(res, 200, readFileSync(join(root, "web", "index.html"), "utf8"), "text/html");
+    if (req.method === "GET" && url.pathname === "/") {
+      // 仓库不带页面，前端由前端同事做。本机若放了 web/index.html 当调试页就返回它，没有就给一句说明。
+      const page = join(root, "web", "index.html");
+      if (existsSync(page)) return send(res, 200, readFileSync(page, "utf8"), "text/html");
+      return send(res, 200, "低语钟楼后端，只有接口，没有页面。接入方式见 docs/frontend-api.md 的「前端必读」。", "text/plain");
+    }
     const verified = !!session && req.headers.authorization === `Bearer ${session}`;
     if (req.method === 'GET' && url.pathname === '/api/agent') {
       const cfg = readAgentConfig(root);
