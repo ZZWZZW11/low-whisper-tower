@@ -189,13 +189,8 @@ function App() {
             sub={["寂钟镇", "三点十二分"]}
             paint={paint}
             animate={animate}
-            action={
-              busy ? "正在入镇…" : morningResume ? "继续首晨调查" : "进入寂钟镇"
-            }
-            resume={
-              morningResume ? `首晨独立存档 ｜ ${morningResume}` : undefined
-            }
-            onStart={() => void start("first-morning")}
+            action="进入七日局"
+            onStart={() => { location.search = '?seven'; }}
             resetLabel="重开首晨"
             extraAction={{
               label: resume
@@ -207,6 +202,8 @@ function App() {
               },
             }}
             onRoam={roam}
+            morningAction={{label: morningResume ? '继续首晨演示' : '首晨演示 · 三点十二分', run: () => void start('first-morning')}}
+            resume={morningResume ? `首晨演示 ｜ ${morningResume}` : undefined}
             onHelp={() => show("help")}
             onReset={() => {
               setSlot("first-morning");
@@ -242,6 +239,7 @@ function App() {
               {panel === "help" ? (
                 <>
                   <dl>
+                    <dt>七日局</dt><dd>走到钟楼下或建筑门前按 E 选定本段地点。靠近人物与物件行动，翻手记核对见闻，敲钟结束本段。当前服务运行期间可以续玩。</dd>
                     <dt>首晨 · 三点十二分</dt>
                     <dd>
                       确认本段留在钟楼广场，靠近白芷、戚守或西侧公告后按 E。J
@@ -258,7 +256,7 @@ function App() {
                       E、方向键或点地面起身。右上角换光照，钟面每两秒走一分钟；Esc
                       返回木牌。漫游不改变调查。
                     </dd>
-                    <dt>发言与转述</dt>
+                    <dt>调查切片 · 发言与转述</dt>
                     <dd>
                       写下自己的话。每段向同一人首次成功开口花 1
                       行动，追问免费。J 打开消息簿，对照你亲耳听见的说法。
@@ -328,4 +326,6 @@ function App() {
     </div>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
+const Seven = lazy(() => import('../seven/Seven'));
+createRoot(document.getElementById("root")!).render(new URLSearchParams(location.search).has('seven')
+  ? <Suspense fallback={<p>正在入镇…</p>}><Seven /></Suspense> : <App />);

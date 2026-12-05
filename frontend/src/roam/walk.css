@@ -166,6 +166,7 @@ button:focus-visible {
   box-shadow: none;
 }
 .walk-dialog { border-width: 13px; }
+.touch-hint:not(:empty) { pointer-events: auto; z-index: 3; cursor: pointer; }
 .light-dial {
   border: 6px solid transparent;
   border-image: url('../ui/clock-plate.svg') 8 fill / 1 stretch;

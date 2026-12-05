@@ -1,0 +1,218 @@
+// Always owns a fresh backend and proxy. Never reset a player's running game.
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { mkdir } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import assert from "node:assert/strict";
+import { chromium } from "playwright";
+
+const children = [];
+async function launch(script, args, cwd, ready, env = {}) {
+  const child = spawn(process.execPath, [script, ...args], {
+    cwd,
+    env: { ...process.env, ...env },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  children.push(child);
+  let output = "";
+  await new Promise((resolve, reject) => {
+    const timer = setTimeout(
+      () => reject(new Error("服务启动超时：" + output)),
+      20000,
+    );
+    child.stdout.on("data", (b) => {
+      output += b;
+      if (ready.test(output)) {
+        clearTimeout(timer);
+        resolve();
+      }
+    });
+    child.stderr.on("data", (b) => {
+      output += b;
+    });
+    child.once("exit", (code) => {
+      clearTimeout(timer);
+      reject(new Error("服务退出 " + code + ": " + output));
+    });
+  });
+}
+let browser;
+try {
+  const frontend = fileURLToPath(new URL("../", import.meta.url));
+  await launch(
+    "scripts/serve.ts",
+    ["18787", "1"],
+    fileURLToPath(new URL("../../backend-temp/", import.meta.url)),
+    /127\.0\.0\.1:18787/,
+  );
+  await launch(
+    "node_modules/vite/bin/vite.js",
+    ["preview", "--port", "14196", "--strictPort"],
+    frontend,
+    /14196/,
+    { LWT_SEVEN_PORT: "18787" },
+  );
+  const base = "http://127.0.0.1:14196";
+  browser = await chromium.launch({
+    channel: process.env.BROWSER_CHANNEL || "msedge",
+  });
+  const page = await browser.newPage({
+    viewport: { width: 1280, height: 720 },
+    reducedMotion: "reduce",
+  });
+  const errors = [],
+    posts = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("request", (req) => {
+    if (req.method() === "POST") posts.push(new URL(req.url()).pathname);
+  });
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  const phase = (p) => page.locator(`.seven[data-phase="${p}"]`).waitFor();
+  const api = async (op, fields = {}) => {
+    const response = await fetch(
+      `${base}/seven-api/${op}`,
+      op === "view"
+        ? {}
+        : {
+            method: "POST",
+            body: JSON.stringify({ ...fields, rid: crypto.randomUUID() }),
+          },
+    );
+    assert.equal(response.status, 200);
+    return response.json();
+  };
+  await mkdir("test-results", { recursive: true });
+  await page.goto(base);
+  await button("进入七日局").click();
+  await phase("choose_location");
+  await page.locator(".walk-surface[data-ready=true]").waitFor();
+  await page.keyboard.press("e");
+  await button("本段留在钟楼广场").click();
+  await phase("act");
+  assert.deepEqual(posts, ["/seven-api/choose"]);
+  await page.reload();
+  await phase("act");
+  assert.equal(posts.length, 1);
+  const surface = page.locator(".walk-surface[data-ready=true]");
+  await surface.waitFor();
+  await page.keyboard.down("ArrowLeft");
+  await page.waitForFunction(
+    () => Number(document.querySelector(".walk-surface").dataset.x) <= 37,
+  );
+  await page.keyboard.up("ArrowLeft");
+  await page.getByRole("button", { name: /E.*广场公告/ }).click();
+  await button("观察四周 · 1 行动").click();
+  await page.waitForFunction(() =>
+    document.querySelector(".seven-counts")?.textContent.includes("行动 2"),
+  );
+  assert.equal((await api("view")).player.ap, 2);
+  await page.screenshot({ path: "test-results/seven-observe.png" });
+  await button("合上").click();
+  await button("敲钟").click();
+  await button("确认").click();
+  await phase("choose_location");
+  const after = await api("view");
+  assert.equal(after.time.slot, "afternoon");
+  await page.route("**/seven-api/view", (route) => route.abort());
+  await page.reload();
+  await button("读回进度").waitFor();
+  await page.unroute("**/seven-api/view");
+  await button("读回进度").click();
+  await phase("choose_location");
+  // Exercise public HTTP routes without manipulating the world, then check the terminal UI on reload.
+  let v = after,
+    slots = 1,
+    votes = 0;
+  while (v.phase !== "ended" && slots < 22) {
+    const loc = slots === 1 ? "L4" : "L1";
+    v = (await api("choose", { loc })).view;
+    if (slots === 1) {
+      const r = await api("search", { obj: "O06" });
+      assert.equal(r.view.player.ap, 1);
+    }
+    v = (await api("end")).view;
+    slots++;
+    if (v.phase === "assembly_vote") {
+      v = (await api("vote", { choice: "弃权" })).view;
+      votes++;
+    }
+  }
+  assert.equal(v.result.ending, "E06");
+  assert.equal(slots, 21);
+  await page.reload();
+  await phase("ended");
+  await page.getByRole("heading", { name: "钟停之日" }).waitFor();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: "test-results/seven-ending.png" });
+  await button("重开七日局").click();
+  await button("再想想").click();
+  await phase("ended");
+  await button("重开七日局").click();
+  await button("确认").click();
+  await phase("choose_location");
+  assert.deepEqual((await api("view")).time, {
+    day: 1,
+    slot: "morning",
+    slotName: "上午",
+  });
+  // Second seed-1 route: find the inscribed jug, repeat the accusation with that evidence.
+  await api("new", { seed: 1 });
+  for (let i = 0; i < 6; i++) {
+    await api("choose", { loc: i % 3 === 0 ? "L3" : "L1" });
+    if (i === 0) await api("observe");
+    const current = await api("view"),
+      ev = current.evidence.find((e) => e.pointsTo === "N04"),
+      npc = current.here.find((n) => n.id !== "N04");
+    for (let j = 0; npc && j < current.player.ap; j++)
+      await api("talk", {
+        npc: npc.id,
+        kind: "free",
+        about: "N04",
+        text: "酒壶刻着他的名字。",
+        ev: ev?.id,
+      });
+    v = (await api("end")).view;
+  }
+  assert.equal(v.phase, "assembly_vote");
+  assert.equal(v.assembly.accused, "N04");
+  await page.reload();
+  await phase("assembly_vote");
+  await button("反对").click();
+  await button("确认").click();
+  await phase("choose_location");
+  assert.match(await page.locator(".seven-status").textContent(), /裁决/);
+  assert.equal((await api("view")).time.day, 3);
+  for (const seed of [1, 6]) {
+    await api('new', {seed});
+    await api('choose', {loc:'L4'});
+    await page.setViewportSize({width:1280,height:720});
+    await page.reload();
+    await surface.waitFor();
+    await page.keyboard.down('ArrowUp');
+    await page.waitForFunction(()=>+document.querySelector('.walk-surface').dataset.y<=9);
+    await page.keyboard.up('ArrowUp');
+    // Adjacent to the east edge of the desk.
+    await page.getByRole('button',{name:/E.*值班簿/}).click();
+    await button('翻查值班簿 · 2 行动').click();
+    await page.waitForFunction(()=>document.querySelector('.seven-counts')?.textContent.includes('行动 1'));
+    const status=await page.locator('.seven-status').textContent();
+    const checked=await api('view');
+    assert.match(status,seed===1 ? /找到/ : /搜查被打断/);
+    assert.equal(checked.evidence.some(e=>e.text.includes('值班簿抄页')),seed===1);
+  }
+  assert.deepEqual(errors, []);
+  console.log(
+    `通过：木牌、E 选址、步行查公告、扣点、刷新、断线恢复、搜簿、21段 HTTP、终局页与重开；空跑待投票 ${votes} 次；酒壶路线 D2 晚待投票、刷新、浏览器投反对、裁决后 D3 早。`,
+  );
+} finally {
+  await browser?.close();
+  await Promise.all(
+    children.map(async (child) => {
+      if (child.exitCode === null && child.signalCode === null) {
+        const end = once(child, "close");
+        child.kill();
+        await end;
+      }
+    }),
+  );
+}

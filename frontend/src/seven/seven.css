@@ -1,0 +1,163 @@
+.seven {
+  --ink: #222e30;
+  --paper: #ebe5cb;
+  --brass: #ad874d;
+  position: fixed;
+  inset: 0;
+  color: var(--ink);
+  font:
+    16px/1.55 system-ui,
+    "Microsoft YaHei",
+    sans-serif;
+  background: #52655e;
+}
+.seven-entry {
+  display: grid;
+  place-items: center;
+}
+.seven-hud,
+.seven-tools,
+.seven-sheet,
+.seven-status {
+  position: absolute;
+  z-index: 4;
+}
+.seven-hud,
+.seven-status {
+  background: #253337ed;
+  color: #f2e9ce;
+  border-left: 4px solid var(--brass);
+  box-shadow: 2px 3px 0 #1d29294d;
+}
+.seven-hud {
+  top: 12px;
+  left: 12px;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 7px 13px;
+  pointer-events: none;
+}
+.seven-hud strong,
+.seven-sheet h1,
+.seven-sheet h2 {
+  font-family: "Songti SC", SimSun, serif;
+  letter-spacing: 0.1em;
+}
+.seven-hud strong {
+  display: block;
+  font-size: 20px;
+}
+.seven-counts,
+.seven-hud small {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.seven-counts {
+  border-left: 1px solid var(--brass);
+  padding-left: 12px;
+}
+.seven-tools {
+  right: 12px;
+  top: 12px;
+  display: flex;
+  gap: 4px;
+}
+.seven button:not(.echo-target, .touch-hint) {
+  color: #f3e9c9;
+  background: #38494a;
+  border: 1px solid #95815d;
+  padding: 0.4rem 0.7rem;
+  font: inherit;
+  cursor: pointer;
+}
+.seven button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.seven :is(button, input, select, textarea, summary):focus-visible {
+  outline: 3px solid #c18040;
+  outline-offset: 2px;
+}
+.seven-sheet {
+  right: 12px;
+  top: 66px;
+  bottom: auto;
+  max-height: calc(100% - 165px);
+  width: min(365px, calc(100vw - 24px));
+  box-sizing: border-box;
+  overflow: auto;
+  background: var(--paper);
+  border-top: 5px solid var(--brass);
+  box-shadow: 3px 5px 0 #18222270;
+  padding: 1rem 1.25rem;
+  overscroll-behavior: contain;
+}
+.seven-entry .seven-sheet {
+  position: static;
+}
+.seven-sheet h1,
+.seven-sheet h2,
+.seven-sheet h3 {
+  margin: 0.25rem 0;
+}
+.seven-sheet h3 {
+  font-size: 1rem;
+  border-bottom: 1px solid #b7af95;
+}
+.seven-sheet p,
+.seven-status {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.seven-sheet p {
+  margin: 0.45rem 0;
+}
+.seven-sheet fieldset {
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+.seven-sheet label {
+  display: block;
+  margin: 0.45rem 0;
+}
+.seven-sheet :is(textarea, select) {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  font: inherit;
+  color: var(--ink);
+  background: #fffbed;
+  border: 1px solid #968b71;
+  padding: 0.25rem;
+}
+.seven-sheet details {
+  margin: 0.6rem 0;
+}
+.seven-sheet button {
+  margin: 3px;
+}
+.seven-status {
+  bottom: max(8px, env(safe-area-inset-bottom));
+  left: 12px;
+  padding: 6px 12px;
+  max-width: calc(100% - 48px);
+  max-height: 16vh;
+  overflow: auto;
+  font-size: 14px;
+}
+@media (max-width: 620px) {
+  .seven-tools {
+    top: 84px;
+    left: 12px;
+    right: auto;
+  }
+  .seven-sheet {
+    top: 136px;
+    max-height: calc(100% - 220px);
+  }
+  .seven-hud {
+    gap: 0.6rem;
+  }
+}

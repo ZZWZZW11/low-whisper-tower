@@ -1,6 +1,7 @@
 import type { Npc } from "./shared.ts";
 // Original 18×25 figures: each coat has a different silhouette and trade tool.
-export function residentArt(n: Npc | "qi") {
+export type Figure = Npc | 'qi' | 'mayor' | 'shao';
+export function residentArt(n: Figure) {
   const c = document.createElement("canvas");
   c.width = 18;
   c.height = 25;
@@ -19,7 +20,7 @@ export function residentArt(n: Npc | "qi") {
           ? "#648383"
           : n === "qi"
             ? "#665946"
-            : "#526475",
+             : n === 'mayor' ? '#58465c' : n === 'shao' ? '#82774e' : "#526475",
     edge = n === "liu" ? "#c38e66" : n === "bai" ? "#c6c3a3" : "#a1a89b";
   r("#35483c66", 2, 22, 14, 2);
   r(ink, 4, 20, 4, 4);
@@ -57,6 +58,12 @@ export function residentArt(n: Npc | "qi") {
     r("#51483d", 3, 11, 12, 4);
     r("#bd8c42", 13, 18, 4, 4);
     r("#efd48c", 14, 19, 2, 2);
+  } else if (n === 'mayor') {
+    r(ink, 4, 1, 10, 3); r('#98764a', 4, 3, 10, 1);
+    r(edge, 8, 12, 1, 7); r('#b3a080', 11, 15, 3, 5);
+  } else if (n === 'shao') {
+    r(hair, 3, 3, 3, 6); r(edge, 5, 12, 8, 2);
+    r('#534639', 4, 18, 8, 2); r('#927856', 5, 15, 3, 4);
   } else {
     r("#354657", 4, 1, 9, 4);
     r(edge, 3, 4, 12, 1);

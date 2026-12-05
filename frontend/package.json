@@ -4,6 +4,7 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
+    "test:seven": "node tests/seven-browser.mjs",
     "dev": "vite --host 127.0.0.1",
     "build": "tsc --noEmit && tsc -p tsconfig.server.json && vite build",
     "test": "node --disable-warning=ExperimentalWarning --test tests/*.test.mjs",

@@ -6,6 +6,7 @@ type SignProps = {
   onStart: () => void;
   onHelp: () => void;
   extraAction?: { label: string; run: () => void };
+  morningAction?: { label:string; run:()=>void };
   resetLabel?: string;
   onRoam?: () => void;
   onReset: () => void;
@@ -25,6 +26,7 @@ export default function MenuSign({
   onHelp,
   onRoam,
   extraAction,
+  morningAction,
   resetLabel,
   title,
   sub,
@@ -102,6 +104,7 @@ export default function MenuSign({
             {action}
           </button>
           {resume && <small id="resume-where">{resume}</small>}
+          {morningAction && <button onClick={morningAction.run}>{morningAction.label}</button>}
           {extraAction && (
             <button onClick={extraAction.run}>{extraAction.label}</button>
           )}

@@ -1,0 +1,300 @@
+import { useEffect, useRef, useState } from "react";
+import WalkStage from "../roam/WalkStage";
+import { WeatherClock } from "../roam/weather";
+import { maps, portal } from "../roam/world";
+import { useReducedMotion } from "../ui/useReducedMotion";
+import {
+  people,
+  playerMessage,
+  readView,
+  submit,
+  type Fields,
+  type Op,
+  type Send,
+  type View,
+} from "./client";
+import { entryPose, stageMarks } from "./map";
+import { FieldDesk, targetName } from "./FieldDesk";
+import "../echo/echo.css";
+import "./seven.css";
+
+const nameOf = (id?: string) =>
+  id === "PLAYER" ? "你" : (people[id as keyof typeof people] ?? "镇民");
+const home = () => location.assign(location.pathname);
+export default function Seven() {
+  const [v, setView] = useState<View | null>(null),
+    [busy, wait] = useState(false),
+    gate = useRef(false);
+  const [message, say] = useState(""),
+    [offline, disconnect] = useState(false),
+    [desk, open] = useState<string | null>(null);
+  const [ask, confirm] = useState<{
+    op: Op;
+    fields: Fields;
+    text: string;
+  } | null>(null);
+  const [weather] = useState(() => new WeatherClock()),
+    reduced = useReducedMotion();
+  useEffect(() => weather.connect(), [weather]);
+  async function refresh() {
+    if (gate.current) return;
+    gate.current = true;
+    wait(true);
+    try {
+      const current = await readView();
+      if (!v || current.phase !== v.phase || current.player.location !== v.player.location || current.time.day !== v.time.day || current.time.slot !== v.time.slot) open(null);
+      setView(current);
+      disconnect(false);
+      say("已读回当前进度。");
+    } catch {
+      disconnect(true);
+      say("读不到当前进度。请确认七日局服务正在运行，再读一次。");
+    } finally {
+      gate.current = false;
+      wait(false);
+    }
+  }
+  useEffect(() => {
+    void refresh();
+  }, []);
+  async function write(op: Op, fields: Fields) {
+    if (gate.current || offline) return;
+    gate.current = true;
+    wait(true);
+    confirm(null);
+    try {
+      const reply = await submit(op, fields, crypto.randomUUID());
+      setView(reply.view);
+      say(playerMessage(op, reply.result));
+      if (v?.phase !== reply.view.phase || op === "new") open(null);
+    } catch {
+      disconnect(true);
+      say("回执未收到，这一步可能已经生效。请先读回进度，核对行动与手记。");
+    } finally {
+      gate.current = false;
+      wait(false);
+    }
+  }
+  const send: Send = (op, fields = {}, text) => {
+    if (gate.current || offline) return;
+    if (text) confirm({ op, fields, text });
+    else void write(op, fields);
+  };
+  function inspect(id: string) {
+    say("");
+    open(id);
+  }
+  useEffect(() => {
+    const key = (event: KeyboardEvent) => {
+      if (event.isComposing || event.repeat || gate.current || offline || !v || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.code === 'Escape' && (ask || desk)) {
+        event.preventDefault();
+        if (ask) confirm(null); else open(null);
+      } else if (!desk && !ask && (event.code === 'KeyJ' || (event.code === 'KeyT' && v.phase === 'act'))) {
+        event.preventDefault();
+        if (event.code === 'KeyJ') inspect('journal'); else send('end', {}, '敲钟结束本段？未用的行动不会保留。');
+      }
+    };
+    window.addEventListener('keydown',key,true);
+    return () => window.removeEventListener('keydown',key,true);
+  }, [v, desk, ask, offline]);
+  if (!v)
+    return (
+      <main className="seven seven-entry">
+        <section className="seven-sheet">
+          <small>寂钟镇 · 七日局</small>
+          <h1>修钟匠的手记</h1>
+          <p role="status">{message || "正在读入镇上的消息…"}</p>
+          <button disabled={busy} onClick={refresh}>
+            读回进度
+          </button>
+          <button onClick={home}>返回木牌</button>
+        </section>
+      </main>
+    );
+  const pose = entryPose(v),
+    { day, slot, slotName } = v.time,
+    { ap, echo, danger } = v.player;
+  const phaseKey = [day, slot, v.phase, pose.place].join("-");
+  const marks = stageMarks(v),
+    finished = v.phase === "ended" && v.result,
+    vote = v.phase === "assembly_vote";
+  const panel = !!desk || !!ask || vote || !!finished;
+  const locked = panel || busy || offline;
+  return (
+    <div className="seven" data-phase={v.phase}>
+      <WalkStage
+        key={phaseKey}
+        initial={pose}
+        part={slot === "evening" ? "night" : slot}
+        weather={weather}
+        reduced={reduced}
+        locked={locked}
+        ready={() => {}}
+        save={() => {}}
+        home={() => inspect("menu")}
+        deflection={danger}
+        allowStep={(p) => !portal(maps[p.place], p)}
+        onBoundary={() =>
+          say(
+            v.phase === "choose_location"
+              ? "在门前按 E 选定地点。"
+              : "本段留在此处。敲钟后可再选地点。",
+          )
+        }
+        ui={{
+          turn: day * 3 + ["morning", "afternoon", "evening"].indexOf(slot),
+          actors: marks,
+          action: inspect,
+          label: (id) => targetName(v, id),
+        }}
+      />
+      <header className="seven-hud">
+        <div>
+          <small>
+            第 {day} 日 · {slotName}
+          </small>
+          <strong>
+            {v.phase === "choose_location"
+              ? "寂钟镇街口"
+              : v.player.locationName}
+          </strong>
+        </div>
+        <div className="seven-counts">
+          行动 {ap}　余音 {echo}
+          <br />
+          铜针偏角 {danger}°
+        </div>
+      </header>
+      <nav className="seven-tools" aria-label="调查工具">
+        <button disabled={busy || !!ask} onClick={() => inspect("journal")}>
+          手记
+        </button>
+        {v.phase === "act" && (
+          <button
+            disabled={busy || offline || !!ask}
+            onClick={() =>
+              send("end", {}, "敲钟结束本段？未用的行动不会保留。")
+            }
+          >
+            敲钟
+          </button>
+        )}
+        <button disabled={busy || !!ask} onClick={() => inspect("menu")}>
+          木牌
+        </button>
+      </nav>
+      {(panel || offline) && (
+        <aside className="seven-sheet" aria-label="现场手记" key={phaseKey}>
+          {ask ? (
+            <>
+              <h2>确认行动</h2>
+              <p>{ask.text}</p>
+              <button autoFocus onClick={() => confirm(null)}>
+                再想想
+              </button>
+              <button onClick={() => void write(ask.op, ask.fields)}>
+                确认
+              </button>
+            </>
+          ) : offline ? (
+            <>
+              <h2>等待钟楼回音</h2>
+              <button disabled={busy} onClick={refresh}>
+                读回进度
+              </button>
+              <button onClick={home}>返回木牌</button>
+            </>
+          ) : desk === "menu" ? (
+            <>
+              <h2>修钟匠木牌</h2>
+              <p>服务运行期间可从木牌继续这局。</p>
+              <button onClick={home}>返回主菜单</button>
+              <button
+                disabled={busy}
+                onClick={() =>
+                  send("new", {}, "覆盖当前七日局，从第一天上午重开？")
+                }
+              >
+                重新开始
+              </button>
+            </>
+          ) : desk === "journal" ? null : finished ? (
+            <>
+              <small>
+                {finished.ending} · 第 {day} 日收录
+              </small>
+              <h1>{finished.endingName}</h1>
+              <p>{finished.reason}</p>
+              <h3>最后的镇民名册</h3>
+              <p>死者：{finished.casualties.join("、") || "无"}</p>
+              <h3>钟声留下的因果</h3>
+              {finished.chain.length ? (
+                finished.chain.map((s, i) => <p key={i}>{s}</p>)
+              ) : (
+                <p>没有记录到死亡或离镇。</p>
+              )}
+              <h3>你说过的谎</h3>
+              <p>{finished.lies.join("；") || "没有留下谎言。"}</p>
+              <button onClick={home}>返回木牌</button>
+              <button
+                onClick={() => send("new", {}, "覆盖此局，从第一天重新开始？")}
+              >
+                重开七日局
+              </button>
+            </>
+          ) : vote ? (
+            <>
+              <small>钟楼广场 · 集会</small>
+              <h2>轮到你表态</h2>
+              <p>
+                {nameOf(v.assembly?.accuser)}指认了{nameOf(v.assembly?.accused)}
+                。
+              </p>
+              {(v.assembly?.accused === "PLAYER"
+                ? ["反对"]
+                : ["赞成", "反对", "弃权"]
+              ).map((choice) => (
+                <button
+                  disabled={busy}
+                  key={choice}
+                  onClick={() =>
+                    send(
+                      "vote",
+                      { choice },
+                      `将表态记为「${choice}」并结算集会？`,
+                    )
+                  }
+                >
+                  {choice}
+                </button>
+              ))}
+            </>
+          ) : null}
+          {desk && desk !== "menu" && (
+            <div hidden={!!ask || offline}>
+              <small>{desk === "journal" ? "随身物件" : "现场调查"}</small>
+              <h2>{targetName(v, desk)}</h2>
+              <fieldset disabled={busy || !!ask || offline}>
+                <FieldDesk key={desk} v={v} id={desk} send={send} />
+              </fieldset>
+            </div>
+          )}
+          {desk && !ask && !offline && (
+            <button disabled={busy} onClick={() => open(null)}>
+              合上
+            </button>
+          )}
+        </aside>
+      )}
+      <footer className="seven-status" role="status">
+        {busy
+          ? "等候回音…"
+          : message ||
+            (v.phase === "choose_location"
+              ? "走到钟楼下或建筑门前，按 E 或点浮签选址。"
+              : "走近人或物件，按 E 调查。")}
+      </footer>
+    </div>
+  );
+}

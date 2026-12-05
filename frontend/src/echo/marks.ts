@@ -2,9 +2,7 @@ import {
   anchors,
   distance,
   isNpc,
-  type SceneAnchor,
   type Npc,
-  type SceneTarget,
 } from "./shared.ts";
 import {
   actorLight,
@@ -15,21 +13,22 @@ import {
 import { directLight } from "../roam/weather";
 import { gradeSprite } from "../roam/lightArt";
 import { TILE, type Save } from "../roam/world";
-import { residentArt } from "./actors";
+import { residentArt, type Figure } from "./actors";
 import type * as Phaser from "phaser";
+export type MapAnchor = {id:string; place:Save['place']; x:number; y:number; figure?:Figure; caption?:string};
 export type MapUi = {
   turn: number;
-  actors?: SceneAnchor[];
-  action: (id: SceneTarget) => void;
-  label: (id: SceneTarget) => string;
+  actors?: MapAnchor[];
+  action(id:string):void;
+  label(id:string):string;
 };
-export const shownAnchors = (ui: MapUi, place: Save["place"]) =>
+export const shownAnchors = (ui: MapUi, place: Save["place"]):MapAnchor[] =>
   ui.actors ?? anchors(ui.turn, place);
 export const nearest = (ui: MapUi, s: Save) =>
   shownAnchors(ui, s.place)
     .filter((a) => a.place === s.place && distance(a, s) <= 2)
     .sort((a, b) => distance(a, s) - distance(b, s))[0];
-const isFigure = (id: SceneTarget): id is Npc | "qi" =>
+const isFigure = (id: string): id is Npc | "qi" =>
   id === "qi" || isNpc(id);
 const thoughts: Record<Npc, [string, string, string]> = {
   liu: ["◎", "价码", "这话，能换几盏好酒……"],
@@ -39,7 +38,7 @@ const thoughts: Record<Npc, [string, string, string]> = {
 // World-space depth for figures; HTML text stays sharp at every camera scale.
 export class EchoMarks {
   private items: {
-    a: SceneAnchor;
+    a: MapAnchor;
     sprite?: Phaser.GameObjects.Image;
     el: HTMLDivElement;
     btn: HTMLButtonElement;
@@ -82,13 +81,13 @@ export class EchoMarks {
     if (weatherTime !== this.lastWeather) {
       this.lastWeather = weatherTime;
       for (const { a, sprite } of this.items)
-        if (sprite && isFigure(a.id)) {
+        if (sprite && (a.figure || isFigure(a.id))) {
           const natural =
             s.place === "town"
               ? directLight(part, weatherTime, sprite.x, sprite.y)
               : 1;
           const texture = this.actorKey(
-            a.id,
+            a.figure ?? a.id as Figure,
             part,
             actorLight(part, lamps, windows, sprite.x, sprite.y, natural),
           );
@@ -105,7 +104,7 @@ export class EchoMarks {
     }
     for (const { a, el, btn, thought } of this.items) {
       const d = distance(a, s),
-        npc = isFigure(a.id),
+        npc = !!a.figure || isFigure(a.id),
         x = ((a.x + 0.5) * TILE - ox) / vw,
         y = ((a.y + 0.5) * TILE - (npc ? 26 : 16) - oy) / vh;
       el.hidden = locked || x < 0 || x > 1 || y < 0 || y > 1;
@@ -132,10 +131,13 @@ export class EchoMarks {
           "aria-label",
           d <= 2 ? `心声：${line}` : "心声碎片",
         );
+      } else if (a.caption && d > 2) {
+        thought.hidden = false;
+        if (thought.textContent !== a.caption) thought.textContent = a.caption;
       } else thought.hidden = true;
     }
   }
-  private actorKey(id: Npc | "qi", part: Daypart, light: number) {
+  private actorKey(id: Figure, part: Daypart, light: number) {
     const key = `town-resident:${id}:${part}:${light}`;
     if (!this.scene.textures.exists(key))
       this.scene.textures.addCanvas(
@@ -144,13 +146,13 @@ export class EchoMarks {
       );
     return key;
   }
-  private add(a: SceneAnchor, part: Daypart) {
+  private add(a: MapAnchor, part: Daypart) {
     let sprite: Phaser.GameObjects.Image | undefined;
-    if (isFigure(a.id)) {
+    if (a.figure || isFigure(a.id)) {
       const x = (a.x + 0.5) * TILE,
         y = (a.y + 0.5) * TILE;
       sprite = this.scene.add
-        .image(x, y, this.actorKey(a.id, part, 0))
+        .image(x, y, this.actorKey(a.figure ?? a.id as Figure, part, 0))
         .setOrigin(0.5, 1)
         .setDepth(y + 0.1);
     }

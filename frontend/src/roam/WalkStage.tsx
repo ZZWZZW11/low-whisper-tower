@@ -5,6 +5,8 @@ import { EchoMarks, nearest, type MapUi } from "../echo/marks";
 import { directLight, type WeatherClock } from "./weather";
 import { OutdoorWeather } from "./OutdoorWeather";
 import { Scenery } from "./Scenery";
+import { touches, nearTouch, type Touch } from './townTouches';
+import { paintTouch } from './touchArt';
 import { actorTexture } from "./actorArt";
 import type { FigurePose } from "./walkerArt";
 import { ActorSeating, SeatClaims, adjacentSeat, routeToSeat, seatAt, type Seat } from "./seating";
@@ -54,6 +56,7 @@ const STEP = 112,
   mid = (a: number) => (a + 0.5) * TILE;
 export default function WalkStage(props: Props) {
   const hint = useRef<HTMLSpanElement>(null);
+  const touchButton = useRef<HTMLButtonElement>(null);
   const overlay = useRef<HTMLDivElement>(null);
   const host = useRef<HTMLDivElement>(null),
     ref = useRef(props);
@@ -87,6 +90,21 @@ export default function WalkStage(props: Props) {
       });
     };
     const available = (seat: Seat) => claims.available(seat, seating.actor);
+    let spots: Touch[] = [];
+    let playing: { spot: Touch; elapsed: number } | undefined;
+    const currentTouch = () => {
+      const ui = ref.current.ui;
+      if (ref.current.locked || leg || seating.onSeat || (ui && nearest(ui, s))) return;
+      return nearTouch(spots, s);
+    };
+    const interact = () => {
+      const spot = currentTouch();
+      if (!spot || !scene?.touchLayer) return false;
+      clear();
+      if (spot !== playing?.spot) playing = { spot, elapsed: 0 };
+      scene.touchLayer.setDepth((spot.y + spot.h) * TILE - 1);
+      return true;
+    };
     const sit = (seat: Seat) => {
       const route = routeToSeat(maps[s.place], leg?.to ?? s, seat);
       if (route && seating.approach(route)) queue = route.steps;
@@ -117,6 +135,7 @@ export default function WalkStage(props: Props) {
         if (seating.onSeat) { e.preventDefault(); held = []; queue = []; afterRise = undefined; seating.rise(); return; }
         const target = ui && nearest(ui, s);
         if (target && ui) { e.preventDefault(); clear(); ui.action(target.id); return; }
+        if (interact()) { e.preventDefault(); return; }
         const seat = adjacentSeat(maps[s.place], leg?.to ?? s, available);
         if (seat) { e.preventDefault(); held = []; command(() => sit(seat)); }
         return;
@@ -166,6 +185,7 @@ export default function WalkStage(props: Props) {
       atmosphere?: OutdoorWeather;
       wheel?: Phaser.GameObjects.Image;
       scenery?: Scenery;
+      touchLayer?: Phaser.GameObjects.Graphics;
       objs: Phaser.GameObjects.GameObject[] = [];
       ox = 0;
       oy = 0;
@@ -227,6 +247,10 @@ export default function WalkStage(props: Props) {
         this.objs = [];
         this.wheel = undefined;
         const m = maps[s.place];
+        spots = touches(m);
+        playing = undefined;
+        this.touchLayer = this.add.graphics();
+        this.objs.push(this.touchLayer);
         this.part = ref.current.part;
         this.lamps = lampsOf(m);
         this.windows = windowLights(m);
@@ -375,8 +399,21 @@ export default function WalkStage(props: Props) {
         }
         this.position(x, y, stride);
         this.updateClock();
+        const touch = currentTouch();
+        if (playing && this.touchLayer) {
+          if (!ref.current.locked) playing.elapsed += Math.min(dt, 65);
+          const progress = playing.elapsed / 1900;
+          if (progress >= 1) { this.touchLayer.clear(); playing = undefined; }
+          else paintTouch(this.touchLayer, playing.spot, ref.current.reduced ? .5 : progress, this.part === 'night');
+        }
+        if (touchButton.current) {
+          touchButton.current.hidden = !touch;
+          const message = touch && (playing?.spot === touch && touch.kind === 'roadpost'
+            ? '← 半盏酒馆　｜　巡查所 ↗' : `E ${touch.label}`);
+          if (message && touchButton.current.textContent !== message) touchButton.current.textContent = message;
+        }
         if (hint.current) {
-          const text = ref.current.locked ? "" : seating.onSeat ? "E 起身 · 也可直接移动" :
+          const text = ref.current.locked || touch ? "" : seating.onSeat ? "E 起身 · 也可直接移动" :
             !leg && adjacentSeat(maps[s.place], s, available) && !(ref.current.ui && nearest(ref.current.ui, s)) ? "E 坐下" : "";
           if (hint.current.textContent !== text) hint.current.textContent = text;
         }
@@ -422,6 +459,8 @@ export default function WalkStage(props: Props) {
     window.addEventListener("blur", clear);
     document.addEventListener("visibilitychange", visibility);
     el.addEventListener("pointerdown", click);
+    const button = touchButton.current!;
+    button.addEventListener('click', interact);
     return () => {
       live = false;
       seating.reset();
@@ -432,6 +471,7 @@ export default function WalkStage(props: Props) {
       window.removeEventListener("blur", clear);
       document.removeEventListener("visibilitychange", visibility);
       el.removeEventListener("pointerdown", click);
+      button.removeEventListener('click', interact);
       scene?.marks?.clear();
       scene?.scenery?.destroy();
       scene?.atmosphere?.destroy();
@@ -449,6 +489,7 @@ export default function WalkStage(props: Props) {
       />
       {props.ui && <div className="echo-marks" ref={overlay} />}
       <span className="seat-hint" ref={hint} />
+      <button className="seat-hint touch-hint" type="button" hidden ref={touchButton} />
     </main>
   );
 }
