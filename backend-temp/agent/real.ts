@@ -52,7 +52,7 @@ export async function pingModel(cfg: AgentConfig): Promise<void> {
     const res = await fetch(endpoint(cfg.baseUrl), {
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
-      body: JSON.stringify({ model: cfg.model, messages: [{ role: "user", content: "ping" }] }),
+      body: JSON.stringify({ model: cfg.model, messages: [{ role: "user", content: "Hello" }] }),
       redirect: 'error',
       signal: AbortSignal.timeout(Math.max(cfg.timeoutMs, 20000)),
     });
@@ -88,6 +88,7 @@ export async function callModel(req: ModelRequest, cfg: AgentConfig): Promise<st
         method: "POST",
         headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
         body,
+        redirect: 'error',
         signal: AbortSignal.timeout(left),
       });
       if (!res.ok) {

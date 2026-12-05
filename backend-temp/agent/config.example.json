@@ -1,6 +1,6 @@
 {
   "provider": "openai-compatible",
-  "baseUrl": "https://ark.cn-beijing.volces.com/api/v3",
+  "baseUrl": "https://api.openai-next.com/v1",
   "model": "deepseek-v4-1-flash-261017",
   "apiKey": "",
   "apiKeyEnv": "LOW_WHISPER_API_KEY",

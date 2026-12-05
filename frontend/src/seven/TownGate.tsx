@@ -63,10 +63,10 @@ export default function TownGate() {
       <form onSubmit={e => {e.preventDefault(); void test();}}>
         <small>入镇工单　·　校声</small><h1>校准钟声</h1>
         <p>接通镇民的声音，再开镇门。</p>
-        {service?.configFilled && <small>模型服务：{service.provider} · {service.model}</small>}
+        {service?.configFilled && <p><small>请求网关：{service.provider}<br/>请求模型：{service.model}</small></p>}
         <label htmlFor="model-key">模型 API Key</label>
         <div className="key-line"><input id="model-key" type={shown?'text':'password'} value={key} autoComplete="off" spellCheck={false} disabled={testing}
-          placeholder={ticket?'已验证 · 重新填写将需要再测试':'填写此模型服务的密钥'} onChange={e=>{edit(e.target.value); issue(null); report('');}}/>
+           placeholder={ticket?'已验证 · 重新填写将需要再测试':'填写上述网关的 API Key'} onChange={e=>{edit(e.target.value); issue(null); report('');}}/>
           <button type="button" disabled={testing} onClick={()=>reveal(!shown)}>{shown?'隐藏':'显示'}</button></div>
         <small>密钥只交给后端连接上述模型，不写入存档。</small>
         <p className="gate-reading" role="status"><i aria-hidden="true"/>{testing?'正在连接模型…':ticket?'连接成功 · 铜灯已亮':message || (service ? service.configFilled?'铜灯未亮 · 等待测试':'服务端尚未配置模型，请填写 backend-temp/agent/config.json 的 baseUrl 和 model。':'正在读取钟楼工单…')}</p>
