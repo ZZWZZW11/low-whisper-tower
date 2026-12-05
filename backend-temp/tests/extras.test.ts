@@ -162,3 +162,24 @@ test("随机事件：每天最多 1 个，跑满一局出现过，且不早于�
   }
   assert.ok(total > 0, "5 局里至少出现一次");
 });
+
+test("倾听心声：按第一人称分行，处理计划和愧疚阈值", async () => {
+  const g = await Game.start({ root, seed: 1 });
+  await g.chooseLocation("L1");
+  g.w.npcs.N03.location = "L1";
+  mock.method(g.ctx.rng, "chance", () => false);
+  const hear = (reason: string, guilt: number) => {
+    g.w.player.ap = 3;
+    g.w.player.echo = 2;
+    g.w.npcs.N03.psyche.G = guilt;
+    g.w.npcPlan.N03 = { loc: "L1", behavior: "STAY", reason, source: "rule" };
+    return g.listen("N03").msg.split("的心声：")[1];
+  };
+  for (const key of Object.keys(g.w.suspicion)) if (key.startsWith("N03>")) g.w.suspicion[key] = 0;
+  assert.equal(hear("日程", 49), "钥匙是被人偷走的\n我打算：照常过日子");
+  assert.equal(hear("日程（改道地点关闭）", 49), "钥匙是被人偷走的\n我打算：照常过日子");
+  g.w.suspicion["N03>N04"] = 30;
+  assert.equal(hear("查证：去找N04和N02", 49), "戚守不对劲\n我打算：去找戚守和贺铁");
+  assert.equal(hear("夜里去找阿朔", 50), `戚守不对劲\n我打算：夜里去找阿朔\n${g.ctx.cfg.content.secretBubbles.N03}`);
+  assert.equal(hear("出席集会", 49), "戚守不对劲\n我打算：出席集会");
+});

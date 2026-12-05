@@ -178,13 +178,16 @@ function beliefLine(ctx: Ctx, id: NpcId): {line:string; target?:Actor} {
     const t = k.split(">")[1] as string;
     return t === "PLAYER" || w.npcs[t as NpcId]?.alive !== false;
   }).sort((a, b) => b[1] - a[1])[0];
-  const name = cfg.npcById[id]!.name;
   const target = top && top[1] >= 30 ? top[0].split('>')[1] as Actor : undefined;
-  const thinks = target ? `${name}觉得${cfg.npcById[target]?.name ?? '外乡人'}不对劲` : `${name}觉得钥匙是被人偷走的`;
+  const thinks = target ? `${cfg.npcById[target]?.name ?? '外乡人'}不对劲` : '钥匙是被人偷走的';
   const secret = cfg.content.secretBubbles[id] ?? "";
-  const plan = w.npcPlan[id];
-  const intends = plan && plan.reason !== '日程' ? `眼下打算：${plan.reason}` : '眼下打算照常过日子';
-  return { line: `${thinks}；${intends}${n.psyche.G >= 50 ? `；${secret}` : ''}`, target };
+  const reason = w.npcPlan[id]?.reason;
+  const action = !reason || reason.startsWith('日程') ? '照常过日子' : reason
+    .replace(/^[^：]+：/, '')
+    .replace(/N0[1-6]/g, (npcId) => cfg.npcById[npcId as NpcId]?.name ?? npcId);
+  const lines = [thinks, `我打算：${action}`];
+  if (n.psyche.G >= 50) lines.push(secret);
+  return { line: lines.join('\n'), target };
 }
 
 /**
