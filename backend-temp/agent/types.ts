@@ -20,6 +20,8 @@ export interface Candidate {
 
 /** 给模型的上下文：只含该角色自己知道的东西，不含世界真值。 */
 export interface NpcContext {
+  /** Player/resident utterances heard in this conversation, never backstage memories. */
+  sharedDialogue?: {turn:number; day:number; slot:Slot; player:string; resident:string}[];
   npc: { id: NpcId; name: string; title: string; style: string; goal: string; stance: string; weakness: string };
   time: { day: number; slot: Slot };
   location: LocId;

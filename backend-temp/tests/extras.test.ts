@@ -3,6 +3,9 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import { Game } from "../src/engine/game.ts";
 import { fireEcho } from "../src/engine/board.ts";
+import { afterEach, mock } from 'node:test';
+import { useModel } from './dialogueFixture.ts';
+afterEach(()=>mock.restoreAll());
 import { killNpc } from "../src/rules/death.ts";
 import { finalizeVote } from "../src/rules/vote.ts";
 import type { PendingVote } from "../src/core/types.ts";
@@ -52,6 +55,7 @@ test("借声：危险值 ≥20、余音 ≥1，冷却 1 段；被借声者本人
 test("回声：余音 1，冷却 1 天；下一段由信任玩家的在场 NPC 转述", async () => {
   const g = await Game.start({ root, seed: 1 });
   assert.equal(g.echo().ok, false, "没说过话");
+  useModel(g);
   await g.chooseLocation("L1");
   const here = ["N03", "N04", "N06"].find((i) => g.w.npcs[i as "N03"].location === "L1") as "N03";
   await g.talk({ target: here, kind: "free", about: "N02", text: "我听说贺铁在查你", topic: "rumor" });
@@ -70,6 +74,7 @@ test("腐化：先知软肋、先投其所好；第二种手段升到 2 级；�
   const g = await Game.start({ root, seed: 1 });
   await g.chooseLocation("L3");
   assert.equal(g.corrupt("N05", "money").ok, false, "还不知道软肋");
+  useModel(g);
   await g.talk({ target: "N05", kind: "ask", text: "最近有什么消息？" });
   assert.equal(g.corrupt("N05", "promise").ok, false, "首次必须是对口手段（柳三娘要钱）");
   const r1 = g.corrupt("N05", "money");
@@ -87,6 +92,7 @@ test("腐化：先知软肋、先投其所好；第二种手段升到 2 级；�
 
 test("腐化：2 级者作伪证，强度 15；暴露时危险值 +10 并生成强度 12 的指向玩家人证", async () => {
   const g = await Game.start({ root, seed: 1 });
+  useModel(g);
   await g.chooseLocation("L3");
   await g.talk({ target: "N05", kind: "ask", text: "最近有什么消息？" });
   g.corrupt("N05", "money"); // 1 AP
@@ -108,6 +114,7 @@ test("腐化：2 级者作伪证，强度 15；暴露时危险值 +10 并生成�
 
 test("买消息：付出价值才成交；同一时段最多计 1 次；累计 2 次", async () => {
   const g = await Game.start({ root, seed: 1 });
+  useModel(g);
   await g.chooseLocation("L3");
   const r0 = await g.talk({ target: "N05", kind: "ask", text: "有消息卖吗", buy: true });
   assert.equal(g.w.player.purchases["N05"] ?? 0, 0, `没给价值不成交：${r0.msg}`);

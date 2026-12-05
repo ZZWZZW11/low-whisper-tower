@@ -3,12 +3,13 @@ import type { Game } from "../engine/game.ts";
 import type { DialogueKind } from "../engine/dialogue.ts";
 import type { LocId, NpcId } from "../core/types.ts";
 
-export const OPS = ["choose", "observe", "eavesdrop", "join", "search", "listen", "handle", "forge", "destroy", "sever", "board", "echo", "corrupt", "false_witness", "talk", "vote", "end", "file_ledger"] as const;
+export const OPS = ["choose", "observe", "eavesdrop", "join", "search", "listen", "handle", "forge", "destroy", "sever", "board", "echo", "corrupt", "false_witness", "talk", "conversation", "vote", "end", "file_ledger"] as const;
 
 /** 返回操作结果。字段类型不对一律当缺失处理，由 Game 入口的校验拒绝。 */
 export async function dispatch(game: Game, op: string, b: Record<string, unknown>): Promise<unknown> {
   const s = (k: string) => (typeof b[k] === "string" ? (b[k] as string) : undefined);
   switch (op) {
+    case 'conversation': return game.conversation(s('npc') as NpcId,s('action')??'say',s('text')??'',s('token')??'');
     case 'file_ledger': return game.fileLedger();
     case "choose": return await game.chooseLocation(s("loc") as LocId);
     case "observe": return game.observe();
@@ -32,7 +33,12 @@ export async function dispatch(game: Game, op: string, b: Record<string, unknown
       if (b["gift"] === true) t.gift = true;
       if (b["lie"] === true) t.fabricated = true;
       if (b["buy"] === true) t.buy = true;
-      return await game.talk(t);
+      const result=await game.talk(t);
+      if (!result.ok || !result.data) return result;
+      // Truth/lie and model diagnostics are engine-only, not player dialogue.
+      const {say,notes}=result.data;
+       const visible=t.buy && Array.isArray(notes)?notes.slice(-1):[];
+       return {ok:true,msg:String(say??''),data:{say,notes:visible,source:'model'}};
     }
     case "vote": return await game.vote((s("choice") ?? "弃权") as "弃权");
     case "end": return await game.endSlot();

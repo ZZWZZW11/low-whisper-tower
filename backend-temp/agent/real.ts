@@ -25,7 +25,8 @@ function systemFor(req: ModelRequest): string {
   const extra = req.task === "decide" ? SYSTEM_DECIDE : req.reply?.publicAnswer
     ? "任务 speak：回答 playerSaid，只能依据 ctx 中的公开身份与记忆，不知道就说不知道，不要编造事实。用角色说话风格回答，不超过两句，每句不超过40字。输出 JSON：{\"say\":\"……\"}。"
     : SYSTEM_SPEAK;
-  return `${SYSTEM_BASE}\n角色：${req.ctx.npc.name}（${req.ctx.npc.title}），说话风格：${req.ctx.npc.style}。\n${extra}`;
+  const memory = req.task === 'speak' ? '参考 ctx.sharedDialogue 中按日期保留的当面对话，理解玩家省略的人或事。player 是玩家的说法，不是你的见证；仍遵守这轮披露边界。' : '';
+  return `${SYSTEM_BASE}\n角色：${req.ctx.npc.name}（${req.ctx.npc.title}），说话风格：${req.ctx.npc.style}。\n${extra}${memory}`;
 }
 
 function endpoint(baseUrl: string): string {
@@ -69,6 +70,11 @@ export async function pingModel(cfg: AgentConfig): Promise<void> {
 }
 
 export async function callModel(req: ModelRequest, cfg: AgentConfig): Promise<string> {
+  return callDialogueModel(cfg, systemFor(req), { task: req.task, ctx: req.ctx, candidates: req.candidates, playerSaid: req.playerSaid, intent: req.intent, reply: req.reply?.publicAnswer ? { stance: req.reply.stance, publicAnswer: true, mustInclude: req.reply.mustInclude } : req.reply, limits: req.limits });
+}
+
+/** Both dialogue and NPC decisions use the calibrated server-side transport. */
+export async function callDialogueModel(cfg: AgentConfig, instruction: string, input: unknown): Promise<string> {
   const key = resolveKey(cfg);
 
   const deadline = Date.now() + cfg.timeoutMs;
@@ -76,8 +82,8 @@ export async function callModel(req: ModelRequest, cfg: AgentConfig): Promise<st
     model: cfg.model,
     temperature: cfg.temperature,
     messages: [
-      { role: "system", content: systemFor(req) },
-      { role: "user", content: JSON.stringify({ task: req.task, ctx: req.ctx, candidates: req.candidates, playerSaid: req.playerSaid, intent: req.intent, reply: req.reply?.publicAnswer ? { stance: req.reply.stance, publicAnswer: true, mustInclude: req.reply.mustInclude } : req.reply, limits: req.limits }) },
+      { role: "system", content: instruction },
+      { role: "user", content: JSON.stringify(input) },
     ],
   });
 

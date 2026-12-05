@@ -4,7 +4,7 @@ import type { Ctx } from "../core/ctx.ts";
 import { addClue, addEvent } from "../core/log.ts";
 import { NPC_IDS } from "../core/types.ts";
 import { getSusp } from "../core/state.ts";
-import type { LocId, NpcId } from "../core/types.ts";
+import type { Actor, LocId, NpcId } from "../core/types.ts";
 import { newEvidence } from "../rules/evidence.ts";
 import { addPsyche } from "../rules/psyche.ts";
 import { addSusp } from "../rules/suspicion.ts";
@@ -144,14 +144,13 @@ export function destroyEvidence(ctx: Ctx, evId: string): ActResult {
 export function listen(ctx: Ctx, id: NpcId): ActResult {
   const { w, cfg, rng } = ctx;
   const wp = cfg.p.whisper;
-  if (!npcsHere(ctx).includes(id)) return fail("他不在这里");
+  if (!npcsHere(ctx).includes(id)) return fail("对方不在这里");
   if (w.player.ap < cfg.p.actionsCost.listen) return fail("行动点不足");
   if (w.player.echo < 1) return fail("余音不足");
   spendAp(ctx, cfg.p.actionsCost.listen);
   w.player.echo -= 1;
   const rate = Math.min(wp.listenCap, wp.listenBase + (getSusp(w, id, "PLAYER") * wp.listenPerSuspicion) / 100 + w.player.listensThisSlot * wp.listenPerUse);
   w.player.listensThisSlot += 1;
-  const believes = beliefLine(ctx, id);
   if (rng.chance(rate)) {
     addSusp(ctx, id, "PLAYER", wp.caughtSuspicion, `caught:${w.tick}`);
     addPsyche(ctx, id, { F: wp.caughtFear });
@@ -160,12 +159,15 @@ export function listen(ctx: Ctx, id: NpcId): ActResult {
     }
     return { ok: false, msg: `${cfg.npcById[id]?.name}察觉了你的倾听`, data: { caught: true } };
   }
-  addClue(w, `${cfg.npcById[id]?.name}：${believes}`, "我看到");
+  const { line, target } = beliefLine(ctx, id);
+  const heard = w.player.heardDoubts ??= {};
+  if (target) heard[id] = target; else delete heard[id];
+  addClue(w, `心声｜${line}`, "我看到");
   w.flags[`weak:${id}`] = true;
-  return done(`你听到 ${cfg.npcById[id]?.name} 的心声：${believes}`);
+  return done(`你听到${cfg.npcById[id]!.name}的心声：${line}`);
 }
 
-function beliefLine(ctx: Ctx, id: NpcId): string {
+function beliefLine(ctx: Ctx, id: NpcId): {line:string; target?:Actor} {
   const { w, cfg } = ctx;
   const n = w.npcs[id];
   const top = [...Object.entries(w.suspicion)].filter(([k]) => {
@@ -173,11 +175,13 @@ function beliefLine(ctx: Ctx, id: NpcId): string {
     const t = k.split(">")[1] as string;
     return t === "PLAYER" || w.npcs[t as NpcId]?.alive !== false;
   }).sort((a, b) => b[1] - a[1])[0];
-  const thinks = top && top[1] >= 30 ? `他以为：${cfg.npcById[top[0].split(">")[1] as string]?.name ?? "外乡人"}不对劲` : "他以为：钥匙是被人偷走的";
+  const name = cfg.npcById[id]!.name;
+  const target = top && top[1] >= 30 ? top[0].split('>')[1] as Actor : undefined;
+  const thinks = target ? `${name}觉得${cfg.npcById[target]?.name ?? '外乡人'}不对劲` : `${name}觉得钥匙是被人偷走的`;
   const secret = cfg.content.secretBubbles[id] ?? "";
   const plan = w.npcPlan[id];
-  const intends = plan && plan.reason !== "日程" ? `他打算：${plan.reason}` : "他打算：照常过日子";
-  return `${thinks}；${intends}${n.psyche.G >= 50 ? `；${secret}` : ""}`;
+  const intends = plan && plan.reason !== '日程' ? `眼下打算：${plan.reason}` : '眼下打算照常过日子';
+  return { line: `${thinks}；${intends}${n.psyche.G >= 50 ? `；${secret}` : ''}`, target };
 }
 
 /**

@@ -80,6 +80,10 @@ export default function Seven({ enteringFromMenu }: { enteringFromMenu: boolean 
       }
       setView(reply.view);
       say(playerMessage(op, reply.result));
+      if (op==='conversation' && reply.result.data?.confirm) {
+        const question=reply.view.here.find(n=>n.id===fields.npc)?.conversation?.question;
+        confirm({op,fields:{npc:fields.npc,action:'confirm',token:reply.result.data.confirm},text:`${reply.result.data.say}\n追问：${question??'刚才的话题'}（消耗 1 行动）`});
+      }
       if (v?.phase !== reply.view.phase || op === "new") open(null);
     } catch {
       disconnect(true);

@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { Game } from '../src/engine/game.ts';
 import { playerView } from '../src/api/view.ts';
 import { dispatch } from '../src/api/dispatch.ts';
+import { useModel } from './dialogueFixture.ts';
 
 test('集会接收玩家搜得的账本页，仅可在集会广场登记一次', async () => {
   const game = await Game.start({ root: fileURLToPath(new URL('../', import.meta.url)), seed: 1 });
@@ -39,8 +40,9 @@ test('集会接收玩家搜得的账本页，仅可在集会广场登记一次',
   assert.ok(!playerView(game).actions.includes('file_ledger'));
 });
 
-test('种子 215：从首晨取得账本，集会归档，沈砚庭独存，正常结算 E01', async () => {
+test('种子 215：从首晨取得账本，集会归档，沈砚庭独存，正常结算 E01', async (t) => {
   const g = await Game.start({ root: fileURLToPath(new URL('../', import.meta.url)), seed: 215 });
+  const transport=useModel(g); t.after(()=>transport.mock.restore());
   // Each row is one slot. A digit identifies the resident shown the current exhibit.
   const days = [
     ['L3 observe 5', 'L1 2 6', 'L1 2 2 2'],

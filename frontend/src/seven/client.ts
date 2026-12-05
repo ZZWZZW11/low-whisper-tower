@@ -33,6 +33,7 @@ export interface View {
     title: string;
     distance: number;
     bondLevel: number;
+    conversation?: { rounds:number; limit:number; offer?:string; question?:string };
     bubble: { mood: string; detail: string; text: string };
   }[];
   scene: {
@@ -84,6 +85,7 @@ export type Op =
   | "file_ledger"
   | "search"
   | "talk"
+  | "conversation"
   | "listen"
   | "eavesdrop"
   | "join"
@@ -103,7 +105,7 @@ export type Send = (op: Op, fields?: Fields, confirmation?: string) => void;
 type Result = {
   ok?: boolean;
   msg?: string;
-  data?: { say?: string; notes?: string[] };
+  data?: { say?: string; notes?: string[]; confirm?:string; source?:string };
 };
 function checkView(raw: View): View {
   if (
@@ -147,12 +149,11 @@ export async function submit(op: Op, fields: Fields, rid: string) {
 }
 export function playerMessage(op: Op, r: Result) {
   if (r.ok === false) return (r.msg || "这次行动没能完成。").split("\n")[0];
+  if (op === 'conversation') return r.data?.say??r.msg??'';
   if (op === "talk")
     return [
       r.data?.say,
-      ...(r.data?.notes || []).filter((s) =>
-        /^(他的说法：|柳三娘：「|买到一条消息：)/.test(s),
-      ),
+      ...(r.data?.notes || []).filter(note=>note.startsWith('买到一条消息：') || note==='未付价码，交易未完成。' || note==='没有可交易的新消息。'),
     ]
       .filter(Boolean)
       .join("\n");

@@ -1,9 +1,8 @@
 // 对话（规则书 第 7 块）。D01 询问 D02 试探 D03 撒谎 D04 威胁 D05 示好 D06 承诺 D07 求助 D08 安抚 D09 自由输入。
-// 流程：校验 → 扣 AP → 写记忆 → 按意图更新状态 → 释放条件判定 → 生成回复（agent 只负责措辞）。
-import { runAgent } from "../../agent/index.ts";
+// 与自由聊天共用对白生成与来源校对，成功后再结算付费动作与听闻。
 import type { AgentRuntime } from "../../agent/index.ts";
 import type { Ctx } from "../core/ctx.ts";
-import { addClue, addMemory } from "../core/log.ts";
+import { addClue } from "../core/log.ts";
 import { getTrust } from "../core/state.ts";
 import type { LocId, NpcId, Todo } from "../core/types.ts";
 import { newEvidence } from "../rules/evidence.ts";
@@ -13,8 +12,7 @@ import { addSusp } from "../rules/suspicion.ts";
 import { addDanger } from "../rules/town.ts";
 import { done, fail, spendAp } from "./actions.ts";
 import type { ActResult } from "./actions.ts";
-import { knownRefs, makeRequest } from "./context.ts";
-import { planReply } from "./reply.ts";
+import { proposeSpeech, commitSpeech, unavailable } from './conversation.ts';
 import { hearersOfPlayer, npcsHere, walkTo } from "./scene.ts";
 
 export const DIALOGUE_KINDS = ["ask", "probe", "lie", "threat", "friendly", "promise", "help", "soothe", "free"] as const;
@@ -40,25 +38,6 @@ export interface TalkInput {
   buy?: boolean;
 }
 
-/** 7.3：满足任意两项才说出秘密；软肋被触及时一项即可。 */
-export function releaseOk(ctx: Ctx, id: NpcId, touchedWeakness: boolean, gift: boolean): boolean {
-  const { w, cfg } = ctx;
-  const r = cfg.p.dialogue.release;
-  let n = 0;
-  if (getTrust(w, id, "PLAYER") >= r.trust) n++;
-  if (w.npcs[id].psyche.F >= r.fear) n++;
-  if (gift || w.npcs[id].bondGiven > 0) n++;
-  return n >= (touchedWeakness ? 1 : 2);
-}
-
-function weaknessTouched(ctx: Ctx, id: NpcId, text: string, kind: DialogueKind): boolean {
-  const wk = ctx.cfg.npcById[id]!.weakness;
-  if (kind === "threat" && wk.includes("怕死")) return true;
-  if (kind === "friendly" && wk.includes("亲情")) return true;
-  if (kind === "promise" && wk.includes("名誉")) return true;
-  return wk.split("/").some((k) => k && text.includes(k.slice(0, 2)));
-}
-
 export async function talk(ctx: Ctx, rt: AgentRuntime, t: TalkInput): Promise<ActResult> {
   const { w, cfg } = ctx;
   const id = t.target;
@@ -66,12 +45,17 @@ export async function talk(ctx: Ctx, rt: AgentRuntime, t: TalkInput): Promise<Ac
   if (!npcsHere(ctx).includes(id)) return fail("目标已离开");
   const used = w.player.talksThisSlot[id] ?? 0;
   if (used >= cfg.p.dialogue.maxRoundsPerTarget) return fail("这一段和他说得够多了");
-  if (!spendAp(ctx, cfg.p.actionsCost.talk)) return fail("行动点不足");
+  if (w.player.ap < cfg.p.actionsCost.talk) return fail("行动点不足");
+  const text = t.text || defaultText(ctx,t);
+  const goods = t.buy && t.gift && id === 'N05' ? cfg.content.trade.find(x => !w.evidence.some(e => e.clueId === x.id && e.knownBy.includes('PLAYER'))) : undefined;
+  const speech = await proposeSpeech(ctx,rt,id,text,{intent:t.kind,about:t.about,gift:t.gift,
+    shown:t.evidenceId ? w.evidence.find(e=>e.id===t.evidenceId)?.text : undefined,
+    purchase:t.buy ? {available:!!goods,goods:goods?.text} : undefined});
+  if (!speech) return fail(unavailable);
+  spendAp(ctx,cfg.p.actionsCost.talk);
   w.player.talksThisSlot[id] = used + 1;
-  walkTo(ctx, id);
-  const hearers = hearersOfPlayer(ctx, id);
-  const text = t.text ?? defaultText(ctx, t);
-  for (const h of hearers) addMemory(w, { holder: h, kind: "heard", text, speaker: "PLAYER", location: loc });
+  walkTo(ctx,id);
+  const hearers = hearersOfPlayer(ctx,id);
   const notes: string[] = [];
   const subject = t.about && t.about !== "PLAYER" ? t.about : undefined;
 
@@ -131,60 +115,14 @@ export async function talk(ctx: Ctx, rt: AgentRuntime, t: TalkInput): Promise<Ac
     notes.push("谎话被识破：信任 −15，怀疑 +10");
   }
 
-  // 秘密释放
-  let secretLine = "";
-  const asking = t.kind === "ask" || t.kind === "probe" || t.kind === "free";
-  const asks = asking && !!t.text && /秘密|真相|实话|那晚/.test(t.text);
-  const confessedBefore = w.flags[`revealed:${id}`] === true;
-  if (asks && releaseOk(ctx, id, weaknessTouched(ctx, id, t.text ?? "", t.kind), !!t.gift)) {
-    secretLine = revealSecret(ctx, id);
-    if (secretLine) { notes.push(secretLine); w.flags[`revealed:${id}`] = true; }
-  }
   if (t.gift) w.npcs[id].bondGiven += 1;
   if (t.buy) {
     const r = buyInfo(ctx, id, !!t.gift);
     if (r) notes.push(r);
   }
 
-  // 被问到自己的秘密话题：先给掩饰说法，作为 NPC 的主张写入听者记忆，供后续矛盾检测。
-  // 已经交代过的人不再掩饰：再问一次，他把交代过的话重复一遍。
-  const cv = cfg.content.cover[id];
-  const coverTopic = !!cv && (t.kind === "ask" || t.kind === "probe") && (!t.topic || t.topic === cv.topic) && /那晚|昨夜|封签|账|钥匙.*(你|见过|拿|偷)|你.*钥匙/.test(text);
-  const repeatConfession = !secretLine && confessedBefore && (asks || coverTopic);
-  let coverGiven = false;
-  if (coverTopic && !secretLine && !confessedBefore && cv) {
-    const cc = makeClaim(ctx, { kind: "info", subject: id, text: cv.text, origin: id, speaker: id, location: loc, topic: cv.topic, prop: cv.prop, isLie: true });
-    const others = hearers.filter((h) => h !== id);
-    deliverClaim(ctx, cc, id, others, 1);
-    if (!w.claims.some((x) => x.id === cc.id)) w.claims.push(cc);
-    notes.push(`他的说法：${cv.text}`);
-    coverGiven = true;
-  }
-  // 说出秘密后，真话也作为带话题的主张写入，推翻先前的掩饰
-  if (secretLine && cv && id === "N04") {
-    const tc = makeClaim(ctx, { kind: "info", subject: id, text: "我那晚喝醉睡着了", origin: id, speaker: id, location: loc, topic: cv.topic, prop: "drunk" });
-    deliverClaim(ctx, tc, id, hearers.filter((h) => h !== id), 1);
-  }
-
-  // 回复：规则层先定好这一轮怎么回应、必须说出什么（reply.ts），agent 只负责措辞，guard 校验有没有说完整。
-  const rp = planReply(ctx, id, { kind: t.kind, text, asks, revealed: !!secretLine || repeatConfession, coverGiven, ...(subject ? { subject } : {}) });
-  const req = makeRequest(ctx, id, "speak", { playerSaid: text, intent: t.kind, reply: rp.plan });
-  if (rp.plan.publicAnswer) {
-    // 普通回答只发送公开背景；私有目标、软肋、记忆与证据均不可进入模型请求。
-    req.ctx.npc = { ...req.ctx.npc, goal: "", stance: "", weakness: "" };
-    req.ctx.memories = w.memories.filter((m) => m.holder === id && m.kind === "seed" && cfg.content.background.includes(m.text))
-      .map((m) => ({ id: m.id, kind: m.kind, text: m.text, speaker: String(m.speaker), day: m.day, slot: m.slot }));
-    req.ctx.evidence = [];
-    req.ctx.suspicion = {};
-  }
-  const out = await runAgent(rt, req, knownRefs(ctx, id));
-  w.adopted.push({ tick: w.tick, kind: "speak", npc: id, output: out });
-  const say = out.output.say ?? rp.plan.say;
-  addMemory(w, { holder: id, kind: "told", text: say, speaker: id, location: loc });
-  addClue(w, `${cfg.npcById[id]?.name}说：${say}`, "某人说");
-  const tag = rp.plan.publicAnswer ? (/不清楚|不知道|不知情|没听说|无法答复|没有掌握/.test(say) ? "不清楚" : "回应") : rp.tag;
-  const label = cfg.p.dialogue.showStance ? `【${tag}】` : "";
-  return done(`${cfg.npcById[id]?.name}${label}：「${say}」${notes.length ? "\n  → " + notes.join("；") : ""}`, { say, notes, stance: rp.plan.stance, tag, source: out.source, ...(out.reason ? { reason: out.reason } : {}) });
+  commitSpeech(ctx,id,text,speech);
+  return done(speech.say,{say:speech.say,source:'model',notes});
 }
 
 /**
@@ -194,10 +132,10 @@ export async function talk(ctx: Ctx, rt: AgentRuntime, t: TalkInput): Promise<Ac
 function buyInfo(ctx: Ctx, id: NpcId, paid: boolean): string {
   const { w, cfg } = ctx;
   if (id !== "N05") return "他不卖消息";
-  if (!paid) return "柳三娘：「空口买卖？客官得先给点价码。」";
+  if (!paid) return "未付价码，交易未完成。";
   const have = new Set(w.evidence.filter((e) => e.knownBy.includes("PLAYER")).map((e) => e.clueId));
   const next = cfg.content.trade.find((x) => !have.has(x.id));
-  if (!next) return "柳三娘：「能卖的都卖给你了。」";
+  if (!next) return "没有可交易的新消息。";
   // 不在场类（alibi）为被指对象开脱，指控类加压。T01 同时推翻戚守「我巡过夜」的说法。
   const ev = newEvidence(ctx, {
     kind: next.kind, text: next.text, pointsTo: next.subject, origin: "N05", foundBy: "PLAYER", location: "L3",
@@ -231,16 +169,4 @@ function contradictsKnown(ctx: Ctx, listener: NpcId, subject?: string): boolean 
   if (!subject) return false;
   // 听者手里有指向该对象的开脱证据，而玩家说的是指控 → 视为与已知事实矛盾
   return ctx.w.evidence.some((e) => e.knownBy.includes(listener) && e.pointsTo === subject && e.exculpates && !e.destroyed);
-}
-
-/** 说出秘密：写入主张和证据，知情范围加上玩家。 */
-export function revealSecret(ctx: Ctx, id: NpcId): string {
-  const { w, cfg } = ctx;
-  const sc = cfg.content.secretClaims[id];
-  if (!sc) return "";
-  const dup = w.evidence.some((e) => e.pointsTo === sc.pointsTo && e.text === sc.text);
-  if (dup) return "";
-  newEvidence(ctx, { kind: sc.kind, text: sc.text, pointsTo: sc.pointsTo, origin: id, foundBy: "PLAYER", location: w.player.location as LocId, knownBy: [id] });
-  addClue(w, sc.text, "某人说");
-  return `${cfg.npcById[id]?.name}说出了秘密：${sc.text}`;
 }

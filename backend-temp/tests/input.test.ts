@@ -6,6 +6,9 @@ import { join } from "node:path";
 import { Game } from "../src/engine/game.ts";
 import type { NpcId, PendingVote } from "../src/core/types.ts";
 import { NPC_IDS } from "../src/core/types.ts";
+import { useModel } from './dialogueFixture.ts';
+import { afterEach, mock } from 'node:test';
+afterEach(()=>mock.restoreAll());
 
 const root = join(import.meta.dirname, "..");
 const BAD = "N99" as NpcId;
@@ -13,6 +16,7 @@ const BAD = "N99" as NpcId;
 async function at(loc: "L1" | "L3", seed = 1): Promise<Game> {
   const g = await Game.start({ root, seed });
   await g.chooseLocation(loc);
+  useModel(g);
   return g;
 }
 

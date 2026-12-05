@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import { Game } from "../src/engine/game.ts";
 import { NPC_IDS } from "../src/core/types.ts";
+import { useModel } from './dialogueFixture.ts';
 
 const root = join(import.meta.dirname, "..");
 const stamp = (g: Game) => `${g.w.day}${g.w.slot}`;
@@ -47,9 +48,11 @@ test("对话进行中结束本段被拒绝，对话本身不受影响", async ()
   const g = await Game.start({ root, seed: 1 });
   await g.chooseLocation("L1");
   const id = NPC_IDS.find((i) => g.w.npcs[i].location === "L1")!;
+  const transport=useModel(g);
   const t0 = stamp(g);
   const [talk, end] = await Promise.all([g.talk({ target: id, kind: "free", text: "你好" }), g.endSlot()]);
   assert.equal(talk.ok, true);
+  transport.mock.restore(); g.rt.mode='fake';
   assert.equal(end.ok, false);
   assert.equal(stamp(g), t0, "对话期间没有被推进");
   // 锁在异常时也要放开

@@ -28,6 +28,7 @@ import { flee, learnConfession, f03, lynch, nightAttacks, riot, sever } from "./
 import { planBehaviors, resolveBehaviors } from "./npc.ts";
 import { f03Approach, locIsOpen, moveAttendees, placeNpcs, playerChoices } from "./place.ts";
 import { DIALOGUE_KINDS, talk } from "./dialogue.ts";
+import { converse } from './conversation.ts';
 import type { TalkInput } from "./dialogue.ts";
 import { aboutError, evidenceError, firstError, locationError, npcIdError, oneOfError, textError } from "./input.ts";
 
@@ -184,6 +185,13 @@ export class Game {
     if (bad) return bad;
     this.busy = true;
     try { return await talk(this.ctx, this.rt, t); } finally { this.busy = false; }
+  }
+  async conversation(id: NpcId, action: string, text: string, token: string): Promise<act.ActResult> {
+    const blocked = this.guard() ?? firstError(npcIdError(id), textError(this.ctx,text));
+    if (blocked) return blocked;
+    this.busy = true;
+    try { return await converse(this.ctx,this.rt,id,action,text,token); }
+    finally { this.busy = false; }
   }
   sever(target: NpcId) { return this.guard() ?? firstError(npcIdError(target)) ?? sever(this.ctx, target); }
   /** 酒牌留话：as 为空是匿名，有值则借该 NPC 的口吻（借声）。 */

@@ -43,12 +43,20 @@ async function launch(script, args, cwd, ready, env = {}) {
 let browser;
 const sandbox = await mkdtemp(join(tmpdir(), 'seven-calibration-'));
 const testKey = crypto.randomUUID();
-const model = createServer((req,res) => {
-  req.resume();
+const model = createServer(async(req,res) => {
   if(req.headers.authorization !== `Bearer ${testKey}`){res.writeHead(401);res.end();return;}
-  // A valid chat envelope for the ping; ordinary game calls exercise the rule-layer fallback.
+  // Deterministic model replies for the browser's two-step preview/confirmation path.
+  let body=''; for await (const chunk of req) body+=chunk;
+  let content='pong';
+  try {
+    const q=JSON.parse(JSON.parse(body).messages[1].content);
+    if(q.task==='conversation') content=JSON.stringify(q.playerSaid==='你对失钥案的判断有目击依据吗？'
+      ? {say:'我猜是内部人，但不能当目击。',source:'belief:N02'}
+      : {say:'我看的是依据。你也可以问我怎么看这桩案子。',source:null,hint:{key:'belief:N02',question:'你对失钥案的判断有目击依据吗？'}});
+    if(q.task==='verify_speech') content='{"ok":true}';
+  } catch { /* calibration or unrelated NPC behaviour */ }
   res.writeHead(200,{'content-type':'application/json'});
-  res.end(JSON.stringify({choices:[{message:{content:'pong'}}]}));
+  res.end(JSON.stringify({choices:[{message:{content}}]}));
 });
 try {
   const frontend = fileURLToPath(new URL("../", import.meta.url));
@@ -389,9 +397,16 @@ try {
       await page.screenshot({path:`test-results/seven-portrait-${width}.png`});
     }
     assert.equal((await api('view')).player.ap,1); // Walk and open have no cost.
-    await conversation.getByText('回应 · 发言与出示证物').click();
-    await conversation.getByLabel('你的话').fill('我来核对值班簿。');
-    await button('开口 · 1 行动').click();
+    await conversation.getByLabel('自由对话').fill('你是怎么做巡查的？');
+    await button('开口').click();
+    await page.waitForFunction(()=>document.querySelector('.seven-inline')?.textContent.includes('依据'));
+    await conversation.getByLabel('自由对话').fill('你核对值班簿时怎么区分亲见和传闻？');
+    await button('开口').click();
+    await button('看看怎么问（看后追问需 1 行动）').click();
+    await conversation.getByPlaceholder('你对失钥案的判断有目击依据吗？').waitFor();
+    assert.equal((await api('view')).player.ap,1);
+    await button('开口').click();
+    await button('确认').click();
     await page.waitForFunction(()=>document.querySelector('.seven-counts')?.textContent.includes('行动 0'));
     assert.ok((await conversation.locator('.seven-inline').textContent()).trim());
     await button('告辞').click();

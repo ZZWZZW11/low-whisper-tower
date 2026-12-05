@@ -151,6 +151,8 @@ export interface Memory {
   /** 听者自己的推断，与原话分开存。 */
   inference?: string;
   claimId?: string;
+  /** Stable billing reference for a previously delivered dialogue disclosure. */
+  dialogueKey?: string;
   /** 关联的事件或证据编号，检索时用来匹配话题。 */
   refId?: string;
   /** 重要度 1–10，写入时由规则层按种类定，检索时参与排序。 */
@@ -167,6 +169,8 @@ export interface PlayerState {
   cooldown: Record<string, number>;
   severUsedTonight: boolean;
   listensThisSlot: number;
+  /** Latest suspicion actually heard from each resident; player knowledge, never evidence. */
+  heardDoubts?: Partial<Record<NpcId, Actor>>;
   talksThisSlot: Record<string, number>;
   /** E02 用：每个 NPC 的成交次数，同一时段最多 1。 */
   purchases: Record<string, number>;

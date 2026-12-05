@@ -3,6 +3,7 @@
 // 不含：NPC 私有怀疑数值、后台对白、未揭晓的事实。终局后才给因果链。
 import { npcsHere, distTo } from "../engine/scene.ts";
 import { bubbleAt } from "../engine/bubble.ts";
+import { conversationView } from '../engine/conversation.ts';
 import type { Game } from "../engine/game.ts";
 import { isAssemblyDay } from "../engine/assembly.ts";
 import { NPC_IDS } from "../core/types.ts";
@@ -32,7 +33,7 @@ export function playerView(g: Game): PlayerView {
   const here = w.phase === "choose_location" ? [] : npcsHere(g.ctx).map((id) => {
     const d = distTo(g.ctx, id);
     const b = bubbleAt(g.ctx, id, d);
-    return { id, name: cfg.npcById[id]!.name, title: cfg.npcById[id]!.title, distance: d, bondLevel: w.npcs[id].corruption, bubble: { mood: b.mood, detail: b.detail, text: b.text } };
+    return { id, name: cfg.npcById[id]!.name, title: cfg.npcById[id]!.title, distance: d, bondLevel: w.npcs[id].corruption, conversation:conversationView(g.ctx,id), bubble: { mood: b.mood, detail: b.detail, text: b.text } };
   });
   const actions: string[] = [];
   if (!w.result) {

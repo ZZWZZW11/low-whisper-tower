@@ -58,8 +58,9 @@ export function FieldDesk({
   send: Send;
 }) {
   const [text, write] = useState(""),
+    [utterance, setUtterance] = useState(''),
     [about, setAbout] = useState(""),
-    [kind, setKind] = useState("free");
+    [kind, setKind] = useState(v.here.find(n=>n.id===id)?.conversation ? 'ask' : 'free');
   const [ev, setEvidence] = useState(""),
     [gift, setGift] = useState(false),
     [as, setAs] = useState(""),
@@ -145,7 +146,7 @@ export function FieldDesk({
           {v.clueBook.length ? (
             [...v.clueBook].reverse().map((n) => (
               <p key={n.id}>
-                第 {n.day} 日 · {n.source}｜{noteText(n.text)}
+                第 {n.day} 日 · {({morning:'上午',afternoon:'下午',evening:'晚上'} as Record<string,string>)[n.slot]} · {n.source}｜{noteText(n.text)}
               </p>
             ))
           ) : (
@@ -239,11 +240,21 @@ export function FieldDesk({
           <p>
             心声 · {npc.bubble.text || npc.bubble.mood}
           </p>
+          {npc.conversation && <>
+            <label>自由对话<textarea value={utterance} rows={2} maxLength={500} onChange={e=>setUtterance(e.target.value)} placeholder={npc.conversation.question ?? '想聊什么，想打听什么，都可以直接说…'}/></label>
+            <button disabled={!utterance.trim() && !npc.conversation.question} onClick={()=>{
+              const line=utterance.trim() || npc.conversation?.question;
+              if(line) { send('conversation',{npc:id,text:line,action:'say'}); setUtterance(''); }
+            }}>开口</button>
+            <small>闲聊免费；自己问中线索只计 1 轮。本段调查 {npc.conversation.rounds}/{npc.conversation.limit} 轮。</small>
+            {npc.conversation.offer && (npc.conversation.question ? <small>已看提示：问这条线索需确认花 1 行动，也可以另问。</small>
+              : <button onClick={()=>send('conversation',{npc:id,action:'preview',token:npc.conversation!.offer!})}>看看怎么问（看后追问需 1 行动）</button>)}
+          </>}
           <details><summary>回应 · 发言与出示证物</summary>
           <label>
             开口方式
             <select value={kind} onChange={(e) => setKind(e.target.value)}>
-              {options(kinds)}
+              {options(npc.conversation?Object.fromEntries(Object.entries(kinds).filter(([k])=>k!=='free')):kinds)}
             </select>
           </label>
           {words}
@@ -268,11 +279,11 @@ export function FieldDesk({
             付出价码
           </label>
           <button
-            disabled={kind === "free" && !text.trim()}
+            disabled={!npc.conversation && kind === "free" && !text.trim()}
             onClick={() =>
               send("talk", {
                 npc: id,
-                kind,
+                 kind: ev && kind==='ask' ? 'free' : kind,
                 text,
                 about,
                 ev,
