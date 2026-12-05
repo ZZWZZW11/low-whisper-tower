@@ -73,10 +73,18 @@ export interface Config {
   initialBeliefs: Record<string, string>;
   content: {
     kin: Record<string, NpcId[]>;
-    cover: Record<string, { text: string; topic: string; prop: string }>;
+    /** keys：台词里至少要出现其一，否则说明没把掩饰的话说出来。 */
+    cover: Record<string, { text: string; topic: string; prop: string; keys: string[] }>;
+    /** 不接话时每个人说的话（完整一句，说清楚是不想说）。 */
+    evade: Record<string, string>;
+    /** 没有可说的信息时每个人说的话（完整一句，说清楚是不知道）。 */
+    unknown: Record<string, string>;
+    /** 示好、安抚、承诺、求助、撒谎这类不是在问信息的话，对方的回应。 */
+    replies: Record<string, string>;
     clues: ClueCfg[];
     trade: TradeCfg[];
-    secretClaims: Record<string, { kind: "witness"; text: string; pointsTo: string }>;
+    /** text 是写进证据的第三人称记录；say 是本人说出口的话（第一人称，完整）；keys 是「说出了秘密」的标志词：交代时必须出现，其余时候一律不许出现。 */
+    secretClaims: Record<string, { kind: "witness"; text: string; pointsTo: string; say: string; keys: string[] }>;
     bubbles: Record<string, string[]>;
     secretBubbles: Record<string, string>;
     announce: Record<string, string>;

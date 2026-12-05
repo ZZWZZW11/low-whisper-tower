@@ -14,7 +14,7 @@ import { addSusp } from "../rules/suspicion.ts";
 import { addDanger } from "../rules/town.ts";
 import { done, fail, spendAp } from "./actions.ts";
 import type { ActResult } from "./actions.ts";
-import { npcsHere } from "./scene.ts";
+import { inTown, npcsHere } from "./scene.ts";
 
 export type Method = "money" | "info" | "promise" | "deed";
 
@@ -83,7 +83,7 @@ export function corruptedTipoff(ctx: Ctx): string | null {
   for (const id of npcsHere(ctx)) {
     if (w.npcs[id].corruption < 2 || w.flags[`tip:${id}:${w.day}${w.slot}`]) continue;
     w.flags[`tip:${id}:${w.day}${w.slot}`] = true;
-    const top = [...NPC_IDS, "PLAYER" as const].filter((t) => t !== id).map((t) => [t, getSusp(w, id, t)] as const).sort((a, b) => b[1] - a[1])[0];
+    const top = [...NPC_IDS, "PLAYER" as const].filter((t) => t !== id && (t === "PLAYER" || w.npcs[t].alive)).map((t) => [t, getSusp(w, id, t)] as const).sort((a, b) => b[1] - a[1])[0];
     const plan = w.assemblyPlan;
     const text = `${cfg.npcById[id]?.name}悄悄告诉你：${plan && plan.day === w.day ? `今晚出席 ${plan.attending.length} 人。` : ""}他最怀疑的是${top ? (top[0] === "PLAYER" ? "你" : cfg.npcById[top[0]]?.name) : "没有人"}（${top?.[1] ?? 0}）`;
     addClue(w, text, "某人说");
@@ -107,6 +107,7 @@ export function falseWitness(ctx: Ctx, id: NpcId, pointsTo: NpcId, text: string)
   if (!npcsHere(ctx).includes(id)) return fail("他不在这里");
   if (n.corruption < 2) return fail("他还没到愿意为你作伪证的地步");
   if (id === pointsTo) return fail("不能让他指证自己");
+  if (!inTown(ctx, pointsTo)) return fail(`${cfg.npcById[pointsTo]?.name}已经不在镇上了，没法再指证他`);
   if (w.flags[`fw:${id}:${w.day}`]) return fail("他今天已经作过一次证了");
   if (!text.trim()) return fail("要他说什么？");
   if (!spendAp(ctx, 1)) return fail("行动点不足");

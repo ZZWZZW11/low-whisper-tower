@@ -8,6 +8,12 @@ export function npcsHere(ctx: Ctx, loc: LocId | null = ctx.w.player.location): N
   return NPC_IDS.filter((id) => ctx.w.npcs[id].alive && !ctx.w.npcs[id].fled && ctx.w.npcs[id].location === loc);
 }
 
+/** 这个人还在镇上：活着，也没逃走。指控、借口吻、作证的对象都要满足。 */
+export function inTown(ctx: Ctx, id: NpcId): boolean {
+  const n = ctx.w.npcs[id];
+  return n.alive && !n.fled;
+}
+
 /** 本段开始时给玩家所在地点的每名 NPC 分配距离（1–5 格）。 */
 export function assignDistances(ctx: Ctx): void {
   const { w, rng } = ctx;

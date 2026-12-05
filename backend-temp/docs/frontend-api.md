@@ -60,13 +60,33 @@ demo 用 HTTP，POST 到 `/api/<操作>`，请求体 JSON。正式版要换 WebS
 | `echo` | 无 | 1 余音 | 回声：下一段有人转述你上一句指控 |
 | `corrupt` | `npc`、`method` | 1 AP | 拉拢。`method`：money、info、promise、deed |
 | `false_witness` | `npc`、`about`、`text` | 1 AP | 2 级被拉拢者作伪证 |
-| `end` | 无 | 无 | 结束本段 |
+| `end` | 无 | 无 | 结束本段。没选地点时返回 `ok=false`「请先选地点」，时间不推进 |
+| `note` | `text` | 无 | 试玩标记：记下当前这一步，供开发重放。不改变游戏状态，不受阶段限制 |
+
+### 输入限制
+
+- 玩家输入的文本（`talk`、`join`、`forge`、`board`、`false_witness` 的 `text`）最多 100 个字，按字符数算（上限是 `params.json` 的 `input.maxTextLen`）。超过会被拒绝，`ok=false`、`msg` 为「话太长了，最多 100 个字」，不扣行动点。建议前端输入框直接限制 100 字。
+- NPC 编号只能是 N01–N06，地点只能是 `choices` 里列出的编号，证据编号只能用 `view.evidence` 里的。非法值一律返回 `ok=false`，不会报错。
+- 酒牌留话和借声的对象、作伪证指向的对象必须还在镇上（活着且没逃）。
+- 对话的 `about` 可以是已死者，话照说，但不会给死者加怀疑。
+- 对话、结束本段、集会表态是需要等待的操作。进行期间发来的其他操作返回 `ok=false`、`msg`「上一个操作还在结算，请稍等」。前端在请求返回前应禁用按钮。
 
 ### 交谈 `talk` 的 `kind`
 
 `ask` 询问、`probe` 试探、`lie` 撒谎、`threat` 威胁、`friendly` 示好、`promise` 承诺、`help` 求助、`soothe` 安抚、`free` 自由输入。
 
-`about` 是话题人物（NPC 编号），`ev` 是出示的证据编号，`gift` 表示付出价值，`lie` 为真表示编造，`buy` 只对柳三娘有效（买消息，需同时 `gift`）。回复里的 `data.say` 是 NPC 的台词，`data.notes` 是规则层结算的提示。
+`about` 是话题人物（NPC 编号），`ev` 是出示的证据编号，`gift` 表示付出价值，`lie` 为真表示编造，`buy` 只对柳三娘有效（买消息，需同时 `gift`）。回复里的 `data.say` 是 NPC 的台词，`data.notes` 是规则层结算的提示，`data.tag` 是这句话的状态标签，`data.stance` 是对应的英文值。
+
+| `data.tag` | `data.stance` | 含义 |
+|---|---|---|
+| 说实话 | `reveal` | 说出了秘密，已写入你的证据 |
+| 在撒谎 | `cover` | 给了掩饰说法，是假话 |
+| 不想搭理你 | `evade` | 拒绝回答，没泄露任何事 |
+| 如实转述 | `plain` | 转述他亲眼见过或听来的事 |
+| 不清楚 | `plain` | 他不知道，明说不知道 |
+| 回应 | `plain` | 对示好、安抚、承诺、求助、撒谎的固定回应 |
+
+`msg` 里已经带了 `【标签】`，可以直接显示。`dialogue.showStance` 设为 false 时 `msg` 不带标签，`data.tag` 和 `data.stance` 仍然返回，前端自己决定显不显示。
 
 ### 集会表态（`phase = assembly_vote`）
 

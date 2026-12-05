@@ -27,8 +27,13 @@ import { assignDistances } from "./scene.ts";
 import { flee, learnConfession, f03, lynch, nightAttacks, riot, sever } from "./night.ts";
 import { planBehaviors, resolveBehaviors } from "./npc.ts";
 import { f03Approach, locIsOpen, moveAttendees, placeNpcs, playerChoices } from "./place.ts";
-import { talk } from "./dialogue.ts";
+import { DIALOGUE_KINDS, talk } from "./dialogue.ts";
 import type { TalkInput } from "./dialogue.ts";
+import { aboutError, evidenceError, firstError, locationError, npcIdError, oneOfError, textError } from "./input.ts";
+
+const HANDLE_HOW = ["take", "give_mayor", "give_shao", "hide"] as const;
+const VOTE_CHOICES = ["赞成", "反对", "弃权"] as const;
+const BUSY_MSG = "上一个操作还在结算，请稍等";
 
 export interface StartOpts {
   seed?: number;
@@ -37,6 +42,8 @@ export interface StartOpts {
   overrides?: Record<string, unknown>;
   /** true 用保底 agent；false 读 agent/config.json 并调用 real.ts。 */
   fakeAgent?: boolean;
+  /** 页面里输入的密钥，只放内存，优先于配置文件和环境变量。 */
+  apiKey?: string;
 }
 
 export class Game {
@@ -44,6 +51,8 @@ export class Game {
   readonly rt: AgentRuntime;
   readonly snapshots: Snapshot[] = [];
   readonly log: string[] = [];
+  /** 有一个会让出控制权的操作（对话、结束本段、表态）正在进行。期间其他操作一律拒绝，避免结算到一半被插入。 */
+  private busy = false;
 
   constructor(cfg: Config, seed: number, rt: AgentRuntime) {
     const rng = new Rng(seed);
@@ -53,7 +62,7 @@ export class Game {
 
   static async start(o: StartOpts): Promise<Game> {
     const cfg = loadConfig(`${o.root}/data`, o.overrides);
-    const rt = createRuntime(o.root, o.fakeAgent ?? true);
+    const rt = createRuntime(o.root, o.fakeAgent ?? true, o.apiKey);
     const g = new Game(cfg, o.seed ?? 1, rt);
     seedMemories(g.ctx);
     g.ctx.w.pendingAnnouncements.push(cfg.content.announce["D1"] ?? "");
@@ -110,8 +119,11 @@ export class Game {
   /** 选址。夜里 L2/L5 锁门：擅入，被在场者发现怀疑 +15。 */
   async chooseLocation(loc: LocId): Promise<{ ok: boolean; msg: string }> {
     const { w, cfg } = this.ctx;
-    if (w.phase !== "choose_location") return { ok: false, msg: "本段已选过地点" };
     if (w.result) return { ok: false, msg: "游戏已结束" };
+    if (this.busy) return { ok: false, msg: BUSY_MSG };
+    if (w.phase !== "choose_location") return { ok: false, msg: "本段已选过地点" };
+    const bad = locationError(this.ctx, loc);
+    if (bad) return { ok: false, msg: bad };
     if (!locIsOpen(this.ctx, loc)) return { ok: false, msg: "那里现在去不了" };
     w.player.location = loc;
     w.phase = "act";
@@ -132,38 +144,72 @@ export class Game {
   // ---------- ② 玩家行动 ----------
   private guard(): { ok: boolean; msg: string } | null {
     if (this.w.result) return { ok: false, msg: "游戏已结束" };
+    if (this.busy) return { ok: false, msg: BUSY_MSG };
     if (this.w.phase !== "act") return { ok: false, msg: "请先选地点" };
     return null;
   }
-  handle(obj: string, how: "take" | "give_mayor" | "give_shao" | "hide") { return this.guard() ?? act.handleObject(this.ctx, obj, how); }
+  handle(obj: string, how: "take" | "give_mayor" | "give_shao" | "hide") {
+    return this.guard() ?? firstError(oneOfError(how, HANDLE_HOW, "没有这种处理方式")) ?? act.handleObject(this.ctx, obj, how);
+  }
   eavesdrop(talkId: string) { return this.guard() ?? eavesdrop(this.ctx, talkId); }
-  join(talkId: string, text: string, about?: string) { return this.guard() ?? join(this.ctx, talkId, text, about); }
+  join(talkId: string, text: string, about?: string) {
+    return this.guard() ?? firstError(textError(this.ctx, text), aboutError(about)) ?? join(this.ctx, talkId, text, about);
+  }
   observe() { return this.guard() ?? act.observe(this.ctx); }
   search(obj: string) { return this.guard() ?? act.search(this.ctx, obj); }
-  forge(target: NpcId, text: string) { return this.guard() ?? act.forge(this.ctx, target, text); }
-  destroy(evId: string) { return this.guard() ?? act.destroyEvidence(this.ctx, evId); }
-  listen(id: NpcId) { return this.guard() ?? act.listen(this.ctx, id); }
-  async talk(t: TalkInput) { return this.guard() ?? (await talk(this.ctx, this.rt, t)); }
-  sever(target: NpcId) { return this.guard() ?? sever(this.ctx, target); }
+  forge(target: NpcId, text: string) {
+    return this.guard() ?? firstError(npcIdError(target), textError(this.ctx, text)) ?? act.forge(this.ctx, target, text);
+  }
+  destroy(evId: string) { return this.guard() ?? firstError(evidenceError(this.ctx, evId)) ?? act.destroyEvidence(this.ctx, evId); }
+  listen(id: NpcId) { return this.guard() ?? firstError(npcIdError(id)) ?? act.listen(this.ctx, id); }
+  async talk(t: TalkInput): Promise<act.ActResult> {
+    const bad = this.guard() ?? firstError(
+      npcIdError(t.target), oneOfError(t.kind, DIALOGUE_KINDS, "没有这种说法"), aboutError(t.about),
+      textError(this.ctx, t.text), evidenceError(this.ctx, t.evidenceId),
+    );
+    if (bad) return bad;
+    this.busy = true;
+    try { return await talk(this.ctx, this.rt, t); } finally { this.busy = false; }
+  }
+  sever(target: NpcId) { return this.guard() ?? firstError(npcIdError(target)) ?? sever(this.ctx, target); }
   /** 酒牌留话：as 为空是匿名，有值则借该 NPC 的口吻（借声）。 */
-  board(subject: string, text: string, as?: NpcId) { return this.guard() ?? leaveBoardMessage(this.ctx, subject, text, as); }
+  board(subject: string, text: string, as?: NpcId) {
+    return this.guard() ?? firstError(textError(this.ctx, text), as === undefined ? null : npcIdError(as)) ?? leaveBoardMessage(this.ctx, subject, text, as);
+  }
   echo() { return this.guard() ?? castEcho(this.ctx); }
-  corrupt(target: NpcId, method: Method) { return this.guard() ?? corrupt(this.ctx, target, method); }
-  falseWitness(target: NpcId, pointsTo: NpcId, text: string) { return this.guard() ?? falseWitness(this.ctx, target, pointsTo, text); }
+  corrupt(target: NpcId, method: Method) { return this.guard() ?? firstError(npcIdError(target)) ?? corrupt(this.ctx, target, method); }
+  falseWitness(target: NpcId, pointsTo: NpcId, text: string) {
+    return this.guard() ?? firstError(npcIdError(target), npcIdError(pointsTo), textError(this.ctx, text)) ?? falseWitness(this.ctx, target, pointsTo, text);
+  }
   /** 集会表态：NPC 投完后暂停，玩家表态，随后继续夜间与收尾。 */
   async vote(choice: "赞成" | "反对" | "弃权"): Promise<{ ok: boolean; msg: string; ended?: boolean }> {
+    if (this.busy) return { ok: false, msg: BUSY_MSG };
     if (this.w.phase !== "assembly_vote" || !this.w.assembly?.pending) return { ok: false, msg: "现在没有待表态的议程" };
-    const log = closeAssembly(this.ctx, choice);
-    for (const l of log) this.say(l);
-    const r = await this.finishSlot(true);
-    return { ok: true, msg: log.join("；"), ended: r.ended };
+    const bad = oneOfError(choice, VOTE_CHOICES, "只能投赞成、反对或弃权");
+    if (bad) return { ok: false, msg: bad };
+    this.busy = true;
+    try {
+      const log = closeAssembly(this.ctx, choice);
+      for (const l of log) this.say(l);
+      const r = await this.finishSlot(true);
+      return { ok: true, msg: log.join("；"), ended: r.ended };
+    } finally { this.busy = false; }
   }
 
   // ---------- ③④ 结束本段 ----------
-  async endSlot(): Promise<{ ended: boolean; log: string[]; awaitingVote?: boolean }> {
+  async endSlot(): Promise<{ ok?: boolean; msg?: string; ended: boolean; log: string[]; awaitingVote?: boolean }> {
     const { w } = this.ctx;
-    if (w.result) return { ended: true, log: [] };
+    if (w.result) return { ok: false, msg: "游戏已结束", ended: true, log: [] };
+    if (this.busy) return { ok: false, msg: BUSY_MSG, ended: false, log: [] };
     if (w.phase === "assembly_vote") return { ended: false, log: [], awaitingVote: true };
+    // 没选地点就结束本段：玩家位置还是上一段的旧值，结算会把玩家当成还在那里。
+    if (w.phase !== "act") return { ok: false, msg: "请先选地点", ended: false, log: [] };
+    this.busy = true;
+    try { return await this.settleSlot(); } finally { this.busy = false; }
+  }
+
+  private async settleSlot(): Promise<{ ended: boolean; log: string[]; awaitingVote?: boolean }> {
+    const { w } = this.ctx;
     resolveBehaviors(this.ctx);
     let hadAssembly = false;
     if (w.slot === "evening" && isAssemblyDay(this.ctx)) {

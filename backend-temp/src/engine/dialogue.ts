@@ -14,9 +14,11 @@ import { addDanger } from "../rules/town.ts";
 import { done, fail, spendAp } from "./actions.ts";
 import type { ActResult } from "./actions.ts";
 import { knownRefs, makeRequest } from "./context.ts";
+import { planReply } from "./reply.ts";
 import { hearersOfPlayer, npcsHere, walkTo } from "./scene.ts";
 
-export type DialogueKind = "ask" | "probe" | "lie" | "threat" | "friendly" | "promise" | "help" | "soothe" | "free";
+export const DIALOGUE_KINDS = ["ask", "probe", "lie", "threat", "friendly", "promise", "help", "soothe", "free"] as const;
+export type DialogueKind = (typeof DIALOGUE_KINDS)[number];
 
 export interface TalkInput {
   target: NpcId;
@@ -131,12 +133,12 @@ export async function talk(ctx: Ctx, rt: AgentRuntime, t: TalkInput): Promise<Ac
 
   // 秘密释放
   let secretLine = "";
-  if (t.kind === "ask" || t.kind === "probe" || t.kind === "free") {
-    const asks = t.text ? /秘密|真相|实话|那晚|钥匙/.test(t.text) : false;
-    if (asks && releaseOk(ctx, id, weaknessTouched(ctx, id, t.text ?? "", t.kind), !!t.gift)) {
-      secretLine = revealSecret(ctx, id);
-      if (secretLine) notes.push(secretLine);
-    }
+  const asking = t.kind === "ask" || t.kind === "probe" || t.kind === "free";
+  const asks = asking && !!t.text && /秘密|真相|实话|那晚|钥匙/.test(t.text);
+  const confessedBefore = w.flags[`revealed:${id}`] === true;
+  if (asks && releaseOk(ctx, id, weaknessTouched(ctx, id, t.text ?? "", t.kind), !!t.gift)) {
+    secretLine = revealSecret(ctx, id);
+    if (secretLine) { notes.push(secretLine); w.flags[`revealed:${id}`] = true; }
   }
   if (t.gift) w.npcs[id].bondGiven += 1;
   if (t.buy) {
@@ -144,34 +146,36 @@ export async function talk(ctx: Ctx, rt: AgentRuntime, t: TalkInput): Promise<Ac
     if (r) notes.push(r);
   }
 
-  // 被问到自己的秘密话题：先给掩饰说法，作为 NPC 的主张写入听者记忆，供后续矛盾检测
-  if ((t.kind === "ask" || t.kind === "probe") && !secretLine) {
-    const cv = cfg.content.cover[id];
-    if (cv && (!t.topic || t.topic === cv.topic) && /那晚|昨夜|钥匙|封签|账|在哪|做什么/.test(text)) {
-      const cc = makeClaim(ctx, { kind: "info", subject: id, text: cv.text, origin: id, speaker: id, location: loc, topic: cv.topic, prop: cv.prop, isLie: true });
-      const others = hearers.filter((h) => h !== id);
-      deliverClaim(ctx, cc, id, others, 1);
-      if (!w.claims.some((x) => x.id === cc.id)) w.claims.push(cc);
-      notes.push(`他的说法：${cv.text}`);
-    }
+  // 被问到自己的秘密话题：先给掩饰说法，作为 NPC 的主张写入听者记忆，供后续矛盾检测。
+  // 已经交代过的人不再掩饰：再问一次，他把交代过的话重复一遍。
+  const cv = cfg.content.cover[id];
+  const coverTopic = !!cv && (t.kind === "ask" || t.kind === "probe") && (!t.topic || t.topic === cv.topic) && /那晚|昨夜|钥匙|封签|账|在哪|做什么/.test(text);
+  const repeatConfession = !secretLine && confessedBefore && (asks || coverTopic);
+  let coverGiven = false;
+  if (coverTopic && !secretLine && !confessedBefore && cv) {
+    const cc = makeClaim(ctx, { kind: "info", subject: id, text: cv.text, origin: id, speaker: id, location: loc, topic: cv.topic, prop: cv.prop, isLie: true });
+    const others = hearers.filter((h) => h !== id);
+    deliverClaim(ctx, cc, id, others, 1);
+    if (!w.claims.some((x) => x.id === cc.id)) w.claims.push(cc);
+    notes.push(`他的说法：${cv.text}`);
+    coverGiven = true;
   }
   // 说出秘密后，真话也作为带话题的主张写入，推翻先前的掩饰
-  if (secretLine) {
-    const cv = cfg.content.cover[id];
-    if (cv && id === "N04") {
-      const tc = makeClaim(ctx, { kind: "info", subject: id, text: "我那晚喝醉睡着了", origin: id, speaker: id, location: loc, topic: cv.topic, prop: "drunk" });
-      deliverClaim(ctx, tc, id, hearers.filter((h) => h !== id), 1);
-    }
+  if (secretLine && cv && id === "N04") {
+    const tc = makeClaim(ctx, { kind: "info", subject: id, text: "我那晚喝醉睡着了", origin: id, speaker: id, location: loc, topic: cv.topic, prop: "drunk" });
+    deliverClaim(ctx, tc, id, hearers.filter((h) => h !== id), 1);
   }
 
-  // 回复措辞：agent 只负责措辞，状态变化已由规则层结算
-  const req = makeRequest(ctx, id, "speak", { playerSaid: text, intent: t.kind });
+  // 回复：规则层先定好这一轮怎么回应、必须说出什么（reply.ts），agent 只负责措辞，guard 校验有没有说完整。
+  const rp = planReply(ctx, id, { kind: t.kind, text, asks, revealed: !!secretLine || repeatConfession, coverGiven, ...(subject ? { subject } : {}) });
+  const req = makeRequest(ctx, id, "speak", { playerSaid: text, intent: t.kind, reply: rp.plan });
   const out = await runAgent(rt, req, knownRefs(ctx, id));
   w.adopted.push({ tick: w.tick, kind: "speak", npc: id, output: out });
-  const say = out.output.say ?? "……";
+  const say = out.output.say ?? rp.plan.say;
   addMemory(w, { holder: id, kind: "told", text: say, speaker: id, location: loc });
   addClue(w, `${cfg.npcById[id]?.name}说：${say}`, "某人说");
-  return done(`${cfg.npcById[id]?.name}：「${say}」${notes.length ? "\n  → " + notes.join("；") : ""}`, { say, notes });
+  const label = cfg.p.dialogue.showStance ? `【${rp.tag}】` : "";
+  return done(`${cfg.npcById[id]?.name}${label}：「${say}」${notes.length ? "\n  → " + notes.join("；") : ""}`, { say, notes, stance: rp.plan.stance, tag: rp.tag, source: out.source, ...(out.reason ? { reason: out.reason } : {}) });
 }
 
 /**

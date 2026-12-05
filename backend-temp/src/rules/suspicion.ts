@@ -12,6 +12,8 @@ import type { Actor, NpcId } from "../core/types.ts";
 export function addSusp(ctx: Ctx, obs: Actor, target: string, delta: number, source?: string): number {
   const { w, cfg } = ctx;
   if (obs === "PLAYER" || obs === target) return 0;
+  // 怀疑不指向死者：对话和传闻可以提到已故的人，但不累加怀疑值。逃亡者仍算存活，照常累加。
+  if (target !== "PLAYER" && w.npcs[target as NpcId]?.alive === false) return 0;
   const d = Math.trunc(delta);
   if (d === 0) return 0;
   let eff = d;

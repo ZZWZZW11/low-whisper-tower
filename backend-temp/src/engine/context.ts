@@ -12,7 +12,7 @@ export function buildNpcContext(ctx: Ctx, id: NpcId, topicText?: string): NpcCon
   const c = cfg.npcById[id]!;
   const susp: Record<string, number> = {};
   for (const t of [...NPC_IDS, "PLAYER"] as string[]) {
-    if (t === id) continue;
+    if (t === id || (t !== "PLAYER" && !w.npcs[t as NpcId].alive)) continue;
     const s = getSusp(w, id, t);
     if (s >= 30) susp[t] = s;
   }
@@ -52,6 +52,7 @@ export function makeRequest(ctx: Ctx, id: NpcId, task: ModelRequest["task"], ext
     task, ctx: buildNpcContext(ctx, id, extra.playerSaid), candidates: extra.candidates ?? [],
     ...(extra.playerSaid !== undefined ? { playerSaid: extra.playerSaid } : {}),
     ...(extra.intent !== undefined ? { intent: extra.intent } : {}),
+    ...(extra.reply !== undefined ? { reply: extra.reply } : {}),
     limits: { maxSentences: 2, maxCharsPerSentence: 40, bubbleMin: p.whisper.minLen, bubbleMax: p.whisper.maxLen },
     requestId: `R${ctx.w.day}${ctx.w.slot[0]}-${id}-${task}-${seq}`,
   };

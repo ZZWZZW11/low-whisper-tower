@@ -8,12 +8,12 @@
   ],
   "kin": { "N04": ["N06"], "N06": ["N04"] },
   "cover": {
-    "N01": { "text": "账目没有问题", "topic": "ledger", "prop": "clean" },
-    "N02": { "text": "我只依程序办事", "topic": "procedure", "prop": "by_the_book" },
-    "N03": { "text": "封签我没碰过", "topic": "seal", "prop": "untouched" },
-    "N04": { "text": "我巡过夜", "topic": "key_night", "prop": "patrolled" },
-    "N05": { "text": "我只是个卖酒的", "topic": "trade", "prop": "just_barkeep" },
-    "N06": { "text": "我没见过钥匙", "topic": "key", "prop": "never_seen" }
+    "N01": { "text": "账目没有问题", "topic": "ledger", "prop": "clean", "keys": ["账"] },
+    "N02": { "text": "我只依程序办事", "topic": "procedure", "prop": "by_the_book", "keys": ["程序"] },
+    "N03": { "text": "封签我没碰过", "topic": "seal", "prop": "untouched", "keys": ["封签"] },
+    "N04": { "text": "我巡过夜", "topic": "key_night", "prop": "patrolled", "keys": ["巡"] },
+    "N05": { "text": "我只是个卖酒的", "topic": "trade", "prop": "just_barkeep", "keys": ["卖酒"] },
+    "N06": { "text": "我没见过钥匙", "topic": "key", "prop": "never_seen", "keys": ["没见过"] }
   },
   "clues": [
     { "id": "K01", "topic": "seal", "refutes": ["untouched"], "loc": "L2", "when": "observe", "kind": "physical", "text": "药柜封签被人动过，痕迹很新", "pointsTo": "N03", "reaction": { "N03": { "F": 15 } } },
@@ -31,13 +31,36 @@
     { "id": "T04", "kind": "hearsay", "text": "镇长书房的账，对不上钟楼修缮金", "claimKind": "accuse", "subject": "N01" },
     { "id": "T05", "kind": "hearsay", "text": "白芷私下卖过止痛药", "claimKind": "accuse", "subject": "N03" }
   ],
+  "evade": {
+    "N01": "此事不便奉告，请回吧。",
+    "N02": "无可奉告。程序上我不必回答你。",
+    "N03": "这个我不想说，请你别再问了。",
+    "N04": "别问了，这事我不想提。",
+    "N05": "这条消息不卖，客官请回。",
+    "N06": "我不想说。你走吧。"
+  },
+  "unknown": {
+    "N01": "此事我并不知情，帮不上忙。",
+    "N02": "这件事我没有掌握，无法答复。",
+    "N03": "这事我不清楚，帮不上你。",
+    "N04": "这事我真不知道，问别人吧。",
+    "N05": "这个我没听说过，客官另寻别家。",
+    "N06": "我不知道。"
+  },
+  "replies": {
+    "friendly": "多谢你这么说，我记在心里了。",
+    "soothe": "好多了，多谢你。",
+    "promise": "好，你这句话我记着了。",
+    "help": "我听到了，能帮的我会帮。",
+    "lie": "你说的我记下了，我会留意。"
+  },
   "secretClaims": {
-    "N01": { "kind": "witness", "text": "沈砚庭承认挪用过钟楼修缮金", "pointsTo": "N01" },
-    "N02": { "kind": "witness", "text": "贺铁承认十年前放走过纵火犯", "pointsTo": "N02" },
-    "N03": { "kind": "witness", "text": "白芷承认私卖止痛药，封签是她动的", "pointsTo": "N03" },
-    "N04": { "kind": "witness", "text": "戚守承认那夜醉倒，没有巡夜", "pointsTo": "N04" },
-    "N05": { "kind": "witness", "text": "柳三娘承认倒卖醉话情报", "pointsTo": "N05" },
-    "N06": { "kind": "witness", "text": "阿朔承认钥匙是他拿的", "pointsTo": "N06" }
+    "N01": { "kind": "witness", "text": "沈砚庭承认挪用过钟楼修缮金", "pointsTo": "N01", "say": "钟楼修缮金，我挪用过。这事是我的错。", "keys": ["挪用"] },
+    "N02": { "kind": "witness", "text": "贺铁承认十年前放走过纵火犯", "pointsTo": "N02", "say": "十年前，我放走了那个纵火犯。他的妻子因此死了。", "keys": ["放走"] },
+    "N03": { "kind": "witness", "text": "白芷承认私卖止痛药，封签是她动的", "pointsTo": "N03", "say": "我私卖过止痛药，药柜的封签是我动的。", "keys": ["止痛药", "封签是我"] },
+    "N04": { "kind": "witness", "text": "戚守承认那夜醉倒，没有巡夜", "pointsTo": "N04", "say": "那夜我喝醉了，在半盏睡着了，根本没有巡夜。", "keys": ["醉"] },
+    "N05": { "kind": "witness", "text": "柳三娘承认倒卖醉话情报", "pointsTo": "N05", "say": "我倒卖过客人的醉话，拿去换钱。", "keys": ["醉话"] },
+    "N06": { "kind": "witness", "text": "阿朔承认钥匙是他拿的", "pointsTo": "N06", "say": "钥匙是我拿的。我想让钟停在母亲走的那一刻。", "keys": ["钥匙是我", "是我拿"] }
   },
   "bubbles": {
     "惧": ["…别被{x}发现…", "…{x}…会出事…"],

@@ -39,7 +39,7 @@ export function moodOf(ctx: Ctx, id: NpcId): { mood: Mood; about?: string } {
   if (ps.P >= th["P"]!) cand.push({ mood: "躁", v: ps.P });
   let top: { id: string; v: number } | null = null;
   for (const t of [...NPC_IDS, "PLAYER"] as string[]) {
-    if (t === id) continue;
+    if (t === id || (t !== "PLAYER" && !w.npcs[t as NpcId].alive)) continue;
     const s = getSusp(w, id, t);
     if (!top || s > top.v) top = { id: t, v: s };
   }

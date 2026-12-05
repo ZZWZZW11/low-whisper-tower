@@ -69,7 +69,9 @@
     "maxRoundsPerTarget": 3, "release": { "trust": 60, "fear": 60, "needTwo": true, "weaknessNeedOne": true },
     "contradictionSuspicion": 10, "lieCaught": { "trust": -15, "suspicion": 10 },
     "join": { "maxRounds": 2 }, "eavesdrop": { "base": 0.1, "perStep": 0.05, "range": 3 },
-    "joinRange": 2, "talkRange": 2
+    "joinRange": 2, "talkRange": 2,
+    "_note2": "stonewallSuspicion：NPC 对玩家怀疑达此值就不接话（敷衍），除非已经交代过。showStance：对话回复是否带「如实/掩饰/敷衍」标签，设 false 则不显示，玩家要自己判断。两项都是试玩反馈后补的。",
+    "stonewallSuspicion": 50, "showStance": true
   },
   "rumor": {
     "_ref": "9.1–9.7",
@@ -104,6 +106,7 @@
     "_note": "readerSuspicionToPlayer/ToLender 是实现时补的：借声被识破后，已读过的人对玩家和被借声者的怀疑增量",
     "apCost": 1, "anonymousCred": 0.6, "borrowedCred": 1.1, "readerSuspicionToPlayer": 6, "readerSuspicionToLender": 4
   },
+  "input": { "_ref": "实现时补的", "_note": "玩家单次输入文本（对话、酒牌、加入谈话、伪造、作伪证）的字数上限，超过直接拒绝，不扣行动点。规则书 13.7 的「事件文本字数上限」仍待定，与此无关", "maxTextLen": 100 },
   "echoSpell": { "_ref": "3.4", "retellTrust": 40 },
   "events": { "_ref": "13.4", "_note": "规则书只列了 3 个名字，其余 5 个与全部效果是占位内容，等策划替换", "enabled": true, "dailyChance": 0.6, "firstDay": 2 },
   "guide": { "_ref": "18", "lastDay": 2 },

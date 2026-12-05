@@ -10,7 +10,7 @@ import { addPsyche } from "../rules/psyche.ts";
 import { addSusp } from "../rules/suspicion.ts";
 import { addDanger } from "../rules/town.ts";
 import { bubbleAt } from "./bubble.ts";
-import { distTo, npcsHere, watchersOfPlayer } from "./scene.ts";
+import { distTo, inTown, npcsHere, watchersOfPlayer } from "./scene.ts";
 import { grant } from "./corrupt.ts";
 
 export interface ActResult {
@@ -105,6 +105,8 @@ export function search(ctx: Ctx, objId: string): ActResult {
 export function forge(ctx: Ctx, pointsTo: NpcId, text: string): ActResult {
   const { w, cfg, rng } = ctx;
   const f = cfg.p.forge;
+  if (!text.trim()) return fail("要伪造什么？");
+  if (!inTown(ctx, pointsTo)) return fail(`${cfg.npcById[pointsTo]?.name}已经不在镇上了，伪造的东西指不到他身上`);
   if (w.player.ap < cfg.p.actionsCost.forge) return fail("行动点不足");
   if (w.player.echo < 1) return fail("余音不足");
   spendAp(ctx, cfg.p.actionsCost.forge);
@@ -166,7 +168,11 @@ export function listen(ctx: Ctx, id: NpcId): ActResult {
 function beliefLine(ctx: Ctx, id: NpcId): string {
   const { w, cfg } = ctx;
   const n = w.npcs[id];
-  const top = [...Object.entries(w.suspicion)].filter(([k]) => k.startsWith(`${id}>`)).sort((a, b) => b[1] - a[1])[0];
+  const top = [...Object.entries(w.suspicion)].filter(([k]) => {
+    if (!k.startsWith(`${id}>`)) return false;
+    const t = k.split(">")[1] as string;
+    return t === "PLAYER" || w.npcs[t as NpcId]?.alive !== false;
+  }).sort((a, b) => b[1] - a[1])[0];
   const thinks = top && top[1] >= 30 ? `他以为：${cfg.npcById[top[0].split(">")[1] as string]?.name ?? "外乡人"}不对劲` : "他以为：钥匙是被人偷走的";
   const secret = cfg.content.secretBubbles[id] ?? "";
   const plan = w.npcPlan[id];
@@ -200,6 +206,7 @@ export function handleObject(ctx: Ctx, objId: string, how: "take" | "give_mayor"
   }
   if (w.keyHolder !== "PLAYER") return fail("钥匙不在你手里");
   if (how === "hide") {
+    if (w.flags["keyHidden"]) return fail("钥匙已经藏起来了");
     if (!spendAp(ctx, 1)) return fail("行动点不足");
     w.flags["keyHidden"] = true;
     return done("你把钥匙藏了起来，钟会继续停摆");
@@ -208,6 +215,7 @@ export function handleObject(ctx: Ctx, objId: string, how: "take" | "give_mayor"
   if (!w.npcs[who].alive || w.npcs[who].location !== loc) return fail("他不在这里");
   if (!spendAp(ctx, 1)) return fail("行动点不足");
   w.keyHolder = who;
+  w.flags["keyHidden"] = false; // 钥匙交出去了，不再「藏着」：每日恐慌 +2 随之停止
   if (how === "give_mayor") {
     w.clockFixed = true;
     w.flags["keyHandedTo"] = "N01";

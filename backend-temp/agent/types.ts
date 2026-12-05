@@ -35,6 +35,23 @@ export interface NpcContext {
   evidence: { id: string; kind: string; text: string; pointsTo: string }[];
 }
 
+/**
+ * speak 任务里规则层已经定好的回应方式，模型只负责措辞，不能改。
+ *  reveal：这轮说出秘密（或重复已交代的）；cover：给掩饰说法（是谎话）；
+ *  evade：不想搭理、拒绝回答；plain：普通回答。
+ */
+export type Stance = "reveal" | "cover" | "evade" | "plain";
+
+export interface SpeakPlan {
+  stance: Stance;
+  /** 必须说出的内容，模型可以换口吻但不能漏掉意思。plain 时可能为空（没有可说的就如实说不清楚）。 */
+  say: string;
+  /** reveal、cover 时台词里至少要出现其中一个词，否则判为没说出来。 */
+  mustInclude: string[];
+  /** 除 reveal 外，台词里出现其中任何一个词都算泄露秘密。 */
+  forbid: string[];
+}
+
 export interface ModelRequest {
   /** decide：选行动；speak：生成台词；bubble：生成心声。 */
   task: "decide" | "speak" | "bubble";
@@ -42,8 +59,10 @@ export interface ModelRequest {
   candidates: Candidate[];
   /** speak 任务：玩家刚说的原话。 */
   playerSaid?: string;
-  /** speak 任务：规则层已决定的意图，模型只负责措辞。 */
+  /** speak 任务：规则层已决定的意图（玩家这一句的类型），模型只负责措辞。 */
   intent?: string;
+  /** speak 任务：规则层已定好的回应方式和必须说出的内容。 */
+  reply?: SpeakPlan;
   /** 固定约束，随请求下发，便于换模型不改规则。 */
   limits: { maxSentences: number; maxCharsPerSentence: number; bubbleMin: number; bubbleMax: number };
   /** 请求编号，重复请求复用结果。 */

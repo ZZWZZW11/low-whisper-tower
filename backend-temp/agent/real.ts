@@ -16,9 +16,10 @@ const SYSTEM_DECIDE =
   "选择要符合人设、目标、心理状态和你的怀疑。";
 
 const SYSTEM_SPEAK =
-  "任务 speak：玩家刚对你说了 playerSaid，规则层已经决定了你的态度 intent，你只负责措辞，不要改变态度和事实。" +
-  "用 ctx.npc.style 的口吻回答，不超过 limits.maxSentences 句，每句不超过 limits.maxCharsPerSentence 个字。" +
-  "格式：{\"say\":\"……\"}。";
+  "任务 speak：玩家刚对你说了 playerSaid。reply 是规则层已经定好的回应：stance 是你的态度（reveal 说出秘密、cover 给掩饰说法、evade 不想搭理、plain 普通回答），" +
+  "reply.say 是这一轮你必须表达的完整意思。你只负责用 ctx.npc.style 的口吻把它说出来：意思必须完整，不能删减、不能只说一半、不能用省略号收尾，不能加 reply.say 之外的新事实。" +
+  "reply.mustInclude 非空时，台词至少要出现其中一个词；reply.forbid 里的词一律不许出现。" +
+  "不超过 limits.maxSentences 句，每句不超过 limits.maxCharsPerSentence 个字。格式：{\"say\":\"……\"}。";
 
 function systemFor(req: ModelRequest): string {
   const extra = req.task === "decide" ? SYSTEM_DECIDE : SYSTEM_SPEAK;
@@ -30,11 +31,38 @@ function endpoint(baseUrl: string): string {
   return b.endsWith("/chat/completions") ? b : `${b}/chat/completions`;
 }
 
-export async function callModel(req: ModelRequest, cfg: AgentConfig): Promise<string> {
+/** 找密钥：环境变量优先，其次配置里的 apiKey（页面输入的密钥会清空 apiKeyEnv，所以它优先）。 */
+function resolveKey(cfg: AgentConfig): string {
   if (!cfg.baseUrl || cfg.baseUrl.startsWith("填写")) throw new Error("agent/config.json 的 baseUrl 还没填");
   if (!cfg.model || cfg.model.startsWith("填写")) throw new Error("agent/config.json 的 model 还没填");
   const key = (cfg.apiKeyEnv ? process.env[cfg.apiKeyEnv] : undefined) || cfg.apiKey;
-  if (!key || key.startsWith("填写")) throw new Error(`没有密钥：在 agent/config.json 的 apiKey 里填，或设置环境变量 ${cfg.apiKeyEnv}`);
+  if (!key || key.startsWith("填写")) throw new Error("没有密钥：在页面里输入，或设置环境变量 LOW_WHISPER_API_KEY");
+  return key;
+}
+
+/** 把错误信息里的密钥全部打码。接口有时会把收到的密钥回显在错误体里。 */
+function redact(text: string, key: string): string {
+  return text.split(key).join("***");
+}
+
+/** 连通性检查：发一句和游戏无关的 ping，只用来确认地址、模型名和密钥可用。失败抛出带原因的错误，密钥已打码。 */
+export async function pingModel(cfg: AgentConfig): Promise<void> {
+  const key = resolveKey(cfg);
+  try {
+    const res = await fetch(endpoint(cfg.baseUrl), {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
+      body: JSON.stringify({ model: cfg.model, messages: [{ role: "user", content: "ping" }] }),
+      signal: AbortSignal.timeout(Math.max(cfg.timeoutMs, 20000)),
+    });
+    if (!res.ok) throw new Error(`模型接口返回 ${res.status}：${(await res.text()).slice(0, 200)}`);
+  } catch (e) {
+    throw new Error(redact(e instanceof Error ? e.message : String(e), key));
+  }
+}
+
+export async function callModel(req: ModelRequest, cfg: AgentConfig): Promise<string> {
+  const key = resolveKey(cfg);
 
   const deadline = Date.now() + cfg.timeoutMs;
   const body = JSON.stringify({
@@ -42,7 +70,7 @@ export async function callModel(req: ModelRequest, cfg: AgentConfig): Promise<st
     temperature: cfg.temperature,
     messages: [
       { role: "system", content: systemFor(req) },
-      { role: "user", content: JSON.stringify({ task: req.task, ctx: req.ctx, candidates: req.candidates, playerSaid: req.playerSaid, intent: req.intent, limits: req.limits }) },
+      { role: "user", content: JSON.stringify({ task: req.task, ctx: req.ctx, candidates: req.candidates, playerSaid: req.playerSaid, intent: req.intent, reply: req.reply, limits: req.limits }) },
     ],
   });
 
@@ -58,7 +86,7 @@ export async function callModel(req: ModelRequest, cfg: AgentConfig): Promise<st
         signal: AbortSignal.timeout(left),
       });
       if (!res.ok) {
-        const detail = (await res.text()).slice(0, 200).replace(key, "***");
+        const detail = redact((await res.text()).slice(0, 200), key);
         throw new Error(`模型接口返回 ${res.status}：${detail}`);
       }
       const j = (await res.json()) as { choices?: { message?: { content?: string } }[] };
@@ -66,7 +94,7 @@ export async function callModel(req: ModelRequest, cfg: AgentConfig): Promise<st
       if (typeof text !== "string" || !text.trim()) throw new Error("模型返回为空");
       return text;
     } catch (e) {
-      lastErr = e;
+      lastErr = e instanceof Error ? new Error(redact(e.message, key)) : e;
     }
   }
   throw lastErr instanceof Error ? lastErr : new Error("调用超时");

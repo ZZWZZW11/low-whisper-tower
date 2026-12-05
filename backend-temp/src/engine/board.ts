@@ -13,7 +13,7 @@ import { addSusp } from "../rules/suspicion.ts";
 import { addDanger } from "../rules/town.ts";
 import { done, fail, spendAp } from "./actions.ts";
 import type { ActResult } from "./actions.ts";
-import { distTo, watchersOfPlayer } from "./scene.ts";
+import { distTo, inTown, watchersOfPlayer } from "./scene.ts";
 
 function slotTick(ctx: Ctx): number {
   return (ctx.w.day - 1) * 3 + ["morning", "afternoon", "evening"].indexOf(ctx.w.slot);
@@ -27,9 +27,11 @@ export function leaveBoardMessage(ctx: Ctx, subject: string, text: string, as?: 
   if (!text.trim()) return fail("留什么话？");
   if (subject === "PLAYER") return fail("话题对象不能是你自己");
   if (!(NPC_IDS as readonly string[]).includes(subject)) return fail("话题对象不存在");
+  if (!inTown(ctx, subject as NpcId)) return fail(`${cfg.npcById[subject]?.name}已经不在镇上了，留话无从对证`);
   if (as) {
     const a = cfg.p.abilities.borrowVoice;
     if (as === subject) return fail("不能借被指控者自己的口吻");
+    if (!inTown(ctx, as)) return fail(`${cfg.npcById[as]?.name}已经不在镇上了，借不了他的口吻`);
     if (w.player.danger < a.dangerMin) return fail(`危险值不足（${w.player.danger}/${a.dangerMin}）`);
     if (w.player.echo < a.echoCost) return fail(`余音不足（${w.player.echo}/${a.echoCost}）`);
     const until = w.player.cooldown["borrowVoice"] ?? -1;

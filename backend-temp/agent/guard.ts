@@ -61,6 +61,13 @@ export function guard(req: ModelRequest, raw: unknown, knownRefs: ReadonlySet<st
       if (sents.length > maxSentences) return { ok: false, output: null, reason: "台词超过句数上限" };
       if (sents.some((s) => [...s].length > maxCharsPerSentence)) return { ok: false, output: null, reason: "单句超过字数上限" };
     }
+    const rp = req.task === "speak" ? req.reply : undefined;
+    if (rp) {
+      // 说一半的话（以省略号收尾）、漏掉必须说出的内容、泄露不该说的内容，都不采纳，由调用方用保底的完整台词
+      if (/(…|\.{3}|——)\s*$/.test(say.trim())) return { ok: false, output: null, reason: "台词没说完（以省略号收尾）" };
+      if (rp.mustInclude.length > 0 && !rp.mustInclude.some((k) => say.includes(k))) return { ok: false, output: null, reason: "台词漏掉了必须说出的内容" };
+      if (rp.forbid.some((k) => say.includes(k))) return { ok: false, output: null, reason: "台词泄露了不该说的内容" };
+    }
     out.say = say;
   } else if (req.task === "speak" || req.task === "bubble") {
     return { ok: false, output: null, reason: "缺少 say" };

@@ -26,6 +26,8 @@ export const fakeAgent: Agent = async (req: ModelRequest): Promise<ModelOutput |
     return out;
   }
   const seed = req.requestId.length + req.ctx.time.day * 7;
+  // 规则层已经定好了完整的回应，保底直接原样说出，保证信息完整
+  if (req.task === "speak" && req.reply) return { say: req.reply.say };
   if (req.task === "speak") return { say: lineFor(req.ctx.npc.style, seed) };
   // bubble：由规则层模板生成，假模型不改写
   return null;
