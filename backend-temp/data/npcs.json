@@ -1,0 +1,56 @@
+{
+  "_说明": "v0.8 的角色、关系、初始怀疑和心理初值。所有数值来自规则书 4.1、5.1。改数值只改这里，不改代码。",
+  "npcs": [
+    { "id": "N01", "name": "沈砚庭", "title": "镇长", "secret": { "id": "S01", "text": "挪用钟楼修缮金", "knownBy": ["N05"] },
+      "weakness": "名誉", "goal": "在集会前把钟修好、保住位置", "stance": "守序", "corruptible": false,
+      "psyche": { "F": 20, "D": 30, "G": 30, "P": 40 },
+      "schedule": { "morning": "L5", "afternoon": "L1", "evening": "L5" }, "style": "官腔",
+      "preferredBehavior": ["B04"], "firstSuspect": null },
+    { "id": "N02", "name": "贺铁", "title": "巡查员", "secret": { "id": "S02", "text": "十年前放走纵火犯，致其妻亡", "knownBy": ["N01"] },
+      "weakness": "仇恨/愧疚", "goal": "找出钥匙案的违规者", "stance": "重程序", "corruptible": false,
+      "psyche": { "F": 20, "D": 30, "G": 40, "P": 30 },
+      "schedule": { "morning": "L4", "afternoon": "L1", "evening": "L1" }, "style": "简短条目",
+      "preferredBehavior": ["B02"], "firstSuspect": "N04", "investigateThreshold": 40 },
+    { "id": "N03", "name": "白芷", "title": "药剂师", "secret": { "id": "S03", "text": "私卖止痛药给弟弟凑药费", "knownBy": ["N05"] },
+      "weakness": "亲情", "goal": "保住药铺、不让封签被查", "stance": "自保", "corruptible": true,
+      "psyche": { "F": 30, "D": 20, "G": 35, "P": 40 },
+      "schedule": { "morning": "L2", "afternoon": "L2", "evening": "L3" }, "style": "轻声犹豫",
+      "scheduleOverride": { "D1": { "morning": "L1" } },
+      "preferredBehavior": ["B03", "B06"], "firstSuspect": "PLAYER" },
+    { "id": "N04", "name": "戚守", "title": "守夜人", "secret": { "id": "S04", "text": "钥匙失踪那夜醉酒睡着", "knownBy": ["N06", "N05"] },
+      "weakness": "怕死", "goal": "保住饭碗", "stance": "摇摆", "corruptible": true,
+      "psyche": { "F": 25, "D": 20, "G": 30, "P": 20 },
+      "schedule": { "morning": "L3", "afternoon": "L1", "evening": "L1" }, "style": "絮叨",
+      "scheduleOverride": { "D1": { "morning": "L1" } },
+      "preferredBehavior": ["B03"], "firstSuspect": "N06" },
+    { "id": "N05", "name": "柳三娘", "title": "酒馆店主", "secret": { "id": "S05", "text": "倒卖醉话情报", "knownBy": [] },
+      "weakness": "贪财", "goal": "赚钱、不得罪人", "stance": "骑墙", "corruptible": true,
+      "psyche": { "F": 15, "D": 45, "G": 10, "P": 15 },
+      "schedule": { "morning": "L3", "afternoon": "L3", "evening": "L3" }, "style": "带价码的俏皮话",
+      "preferredBehavior": ["B01"], "firstSuspect": null },
+    { "id": "N06", "name": "阿朔", "title": "钟楼见习生", "secret": { "id": "S06", "text": "偷走钥匙，想让钟停在母亲去世那一刻", "knownBy": [] },
+      "weakness": "亲情/孤独", "goal": "守住暗格", "stance": "沉默", "corruptible": true,
+      "psyche": { "F": 25, "D": 10, "G": 50, "P": 30 },
+      "schedule": { "morning": "L1", "afternoon": "L1", "evening": "L6" }, "style": "少言，爱用省略号",
+      "preferredBehavior": ["B06"], "firstSuspect": "N04" }
+  ],
+  "defaultTrust": 50,
+  "trust": [
+    { "from": "N01", "to": "N02", "value": 60 },
+    { "from": "N02", "to": "N04", "value": 30 },
+    { "from": "N03", "to": "N05", "value": 45 },
+    { "from": "N04", "to": "N06", "value": 70 },
+    { "from": "N06", "to": "N04", "value": 70 }
+  ],
+  "initialSuspicion": [
+    { "from": "N02", "to": "N04", "value": 30 },
+    { "from": "N03", "to": "N04", "value": 30 },
+    { "from": "N04", "to": "N06", "value": 25 }
+  ],
+  "defaultSuspicion": 10,
+  "defaultSuspicionOfPlayer": 15,
+  "initialBeliefs": {
+    "all": "钥匙被人偷走",
+    "N02": "钥匙被人偷走，且是内部人所为"
+  }
+}

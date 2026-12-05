@@ -1,0 +1,7 @@
+.tools/
+node_modules/
+runs/*.sqlite
+*.log
+agent/secrets.json
+.env
+agent/config.json

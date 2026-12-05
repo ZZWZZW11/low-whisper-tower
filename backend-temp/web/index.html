@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>低语钟楼 · 试玩</title>
+<style>
+body{font:14px/1.5 "Microsoft YaHei",sans-serif;margin:0;background:#15171c;color:#d8d8d8}
+#top{padding:8px 14px;background:#222733;display:flex;gap:18px;flex-wrap:wrap;align-items:center;position:sticky;top:0}
+#top b{color:#ffd479} .danger{color:#ff7b7b}
+main{display:grid;grid-template-columns:1.2fr 1fr;gap:12px;padding:12px}
+section{background:#1d2129;border:1px solid #2c3240;border-radius:6px;padding:10px}
+h3{margin:0 0 6px;font-size:14px;color:#8fb8ff}
+button{background:#2f3a52;color:#e8e8e8;border:1px solid #46557a;border-radius:4px;padding:3px 9px;margin:2px;cursor:pointer}
+button:hover{background:#3d4c70} button:disabled{opacity:.35;cursor:default}
+.npc{padding:4px 0;border-bottom:1px dashed #2c3240}
+.bub{display:inline-block;padding:1px 8px;border-radius:10px;margin-left:6px;font-size:12px}
+.m惧{background:#3b4a63}.m愧{background:#4b3a63}.m贪{background:#6b5a1f}.m躁{background:#6b2a2a}.m疑{background:#6b6a1f}.m静{background:#2a2f3a}
+#log{max-height:300px;overflow:auto;font-size:13px;white-space:pre-wrap}
+.ok{color:#9be09b}.no{color:#ff9b9b} small{color:#8a93a6}
+input[type=text]{background:#12141a;color:#ddd;border:1px solid #46557a;border-radius:4px;padding:3px 6px;width:260px}
+select{background:#12141a;color:#ddd;border:1px solid #46557a;padding:2px}
+</style></head><body>
+<div id="top"></div>
+<main>
+ <div>
+  <section id="loc"></section>
+  <section id="here"></section>
+  <section id="scene"></section>
+  <section id="act"></section>
+  <section><h3>行动记录</h3><div id="log"></div></section>
+ </div>
+ <div>
+  <section id="ann"></section>
+  <section id="clue"></section>
+  <section id="ev"></section>
+  <section id="end"></section>
+ </div>
+</main>
+<script>
+const $=id=>document.getElementById(id); let V=null, rid=0, logs=[];
+const NAMES={N01:'沈砚庭',N02:'贺铁',N03:'白芷',N04:'戚守',N05:'柳三娘',N06:'阿朔',PLAYER:'你'};
+async function api(op,body={}){
+  const r=await fetch('/api/'+op,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({...body,rid:'r'+(++rid)+'-'+Date.now()})});
+  const j=await r.json(); V=j.view; const x=j.result;
+  if(x&&x.msg) logs.push(`<span class="${x.ok===false?'no':'ok'}">${esc(x.msg)}</span>`);
+  if(x&&x.log) for(const l of x.log) logs.push(esc(l));
+  render();
+}
+const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+async function load(){V=await (await fetch('/api/view')).json();render();}
+function render(){
+ const p=V.player;
+ $('top').innerHTML=`<span>第 <b>${V.time.day}</b> 天 <b>${V.time.slotName}</b></span><span>地点 <b>${p.locationName||'未选'}</b></span><span>行动点 <b>${p.ap}</b></span><span>余音 <b>${p.echo}</b></span><span>危险值 <b class="danger">${p.danger}</b></span><button onclick="api('new',{})">重开</button><a href="/dev/replay" target="_blank" style="color:#8a93a6">开发回放</a>`;
+ $('loc').innerHTML='<h3>选地点（每段一次）</h3>'+V.choices.map(c=>`<button ${V.phase==='choose_location'&&c.open?'':'disabled'} onclick="api('choose',{loc:'${c.loc}'})" title="${c.reason||''}">${c.name}${c.reason?' ⚠':''}</button>`).join('');
+ $('here').innerHTML='<h3>在场的人</h3>'+(V.here.length?V.here.map(n=>`<div class="npc"><b>${n.name}</b> <small>${n.title} · ${n.distance}格</small><span class="bub m${n.bubble.mood}">${n.bubble.detail==='icon'?n.bubble.mood:esc(n.bubble.text)}</span> <span>${talkUI(n)}</span></div>`).join(''):'<small>这里没有人，或还没选地点。</small>');
+ $('scene').innerHTML=V.scene.length?'<h3>两人正在交谈（默认只能看到心声碎片）</h3>'+V.scene.map(t=>`<div class="npc"><b>${t.a}</b> 对 <b>${t.b}</b> 说话 <small>${t.distance}格</small> ${t.caught?'<span class="no">已被你惊动</span>':''}<br>${t.lines?t.lines.map(esc).join('<br>'):'<small>听不清…</small>'}<br><button ${V.phase==='act'&&!t.caught&&!t.lines?'':'disabled'} onclick="api('eavesdrop',{talk:'${t.id}'})">旁听 (1AP, ≤3格)</button> <input type="text" id="j${t.id}" placeholder="加入时说的话"> <select id="ja${t.id}"><option value="">话题人物…</option>${Object.keys(NAMES).filter(x=>x!=='PLAYER').map(x=>`<option value="${x}">${NAMES[x]}</option>`).join('')}</select> <button ${V.phase==='act'&&!t.caught?'':'disabled'} onclick="api('join',{talk:'${t.id}',text:$('j${t.id}').value,about:$('ja${t.id}').value})">加入 (1AP, ≤2格)</button></div>`).join(''):'';
+ const a=V.actions, off=V.phase!=='act';
+ let h='<h3>行动</h3>';
+ h+=`<button ${off||!a.includes('observe')?'disabled':''} onclick="api('observe')">观察 (1AP)</button>`;
+ h+=`<button ${off||!a.includes('search')?'disabled':''} onclick="srch()">搜查 (2AP)</button>`;
+ h+=`<button ${off?'disabled':''} onclick="api('handle',{obj:'O08',how:'take'})">取暗格钥匙</button>`;
+ h+=`<button ${off?'disabled':''} onclick="api('handle',{obj:'KEY',how:'give_mayor'})">钥匙交镇长</button>`;
+ h+=`<button ${off?'disabled':''} onclick="api('handle',{obj:'KEY',how:'give_shao'})">钥匙交阿朔</button>`;
+ h+=`<button ${off?'disabled':''} onclick="api('handle',{obj:'KEY',how:'hide'})">藏起钥匙</button>`;
+ if(a.includes('sever')) h+=V.here.map(n=>`<button onclick="api('sever',{npc:'${n.id}'})">断弦 ${n.name}</button>`).join('');
+ h+=`<button ${V.phase==='act'?'':'disabled'} onclick="api('end')"><b>结束本段</b></button>`;
+ if(V.phase==='assembly_vote'){const ac=V.assembly; h+=`<div style="margin-top:8px"><b>集会表态：</b>${NAMES[ac.accuser]||ac.accuser} 指认 ${NAMES[ac.accused]||ac.accused}　`+['赞成','反对','弃权'].map(c=>`<button onclick="api('vote',{choice:'${c}'})">${c}</button>`).join('')+'</div>';}
+ $('act').innerHTML=h;
+ $('ann').innerHTML='<h3>公告</h3>'+(V.announcements.length?V.announcements.map(x=>`<div>D${x.day} ${esc(x.text)}</div>`).join(''):'<small>暂无</small>');
+ $('clue').innerHTML='<h3>消息簿</h3>'+V.clueBook.slice().reverse().map(c=>`<div><small>[${c.source}] D${c.day}</small> ${esc(c.text)}</div>`).join('');
+ $('ev').innerHTML='<h3>手上的证据</h3>'+(V.evidence.length?V.evidence.map(e=>`<div>${e.id} ${e.kind==='physical'?'物证':e.kind==='witness'?'人证':'传闻'}：${esc(e.text)} → ${NAMES[e.pointsTo]||e.pointsTo}${e.forged?' <small>(伪造)</small>':''}</div>`).join(''):'<small>暂无</small>');
+ $('log').innerHTML=logs.slice(-60).join('<br>'); $('log').scrollTop=1e9;
+ if(V.result){const r=V.result; $('end').innerHTML=`<h3>终局 ${r.ending} ${r.endingName}（${r.outcome}）</h3><div>${esc(r.reason)}${r.victoryCountMet&&r.outcome==='失败'?'　<b>胜利计数已满足</b>':''}</div><h3>因果链</h3>${r.chain.map(esc).join('<br>')||'无死伤'}<h3>你说过的谎</h3>${r.lies.map(esc).join('<br>')||'无'}`;}else $('end').innerHTML='';
+}
+function talkUI(n){
+ const k=`<select id="k${n.id}"><option value="ask">询问</option><option value="probe">试探</option><option value="lie">撒谎</option><option value="threat">威胁</option><option value="friendly">示好</option><option value="promise">承诺</option><option value="help">求助</option><option value="soothe">安抚</option><option value="free" selected>自由输入</option></select>`;
+ const ab=`<select id="a${n.id}"><option value="">话题人物…</option>${Object.keys(NAMES).filter(x=>x!=='PLAYER'&&x!==n.id).map(x=>`<option value="${x}">${NAMES[x]}</option>`).join('')}</select>`;
+ const ev=`<select id="e${n.id}"><option value="">出示证据…</option>${V.evidence.map(e=>`<option value="${e.id}">${e.id}</option>`).join('')}</select>`;
+ return `<br>${k} ${ab} ${ev} <input type="text" id="t${n.id}" placeholder="想说的话"> <label><input type="checkbox" id="g${n.id}">给价值</label> <label><input type="checkbox" id="l${n.id}">编造</label> <button ${V.phase!=='act'?'disabled':''} onclick="say('${n.id}')">说</button> <button ${V.phase!=='act'?'disabled':''} onclick="api('listen',{npc:'${n.id}'})">倾听(1AP+余音)</button>`;
+}
+function say(id){api('talk',{npc:id,kind:$('k'+id).value,about:$('a'+id).value,ev:$('e'+id).value,text:$('t'+id).value,gift:$('g'+id).checked,lie:$('l'+id).checked});}
+function srch(){const o=prompt('搜查哪个物件？O03药柜 O04清点册 O05酒牌 O06值班簿 O07账本','O06');if(o)api('search',{obj:o});}
+load();
+</script></body></html>
