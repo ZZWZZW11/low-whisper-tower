@@ -5,6 +5,7 @@ import { maps, portal } from "../roam/world";
 import { useReducedMotion } from "../ui/useReducedMotion";
 import { playEntryMist } from '../ui/ScreenMist';
 import {
+  choosingForAssembly,
   people,
   playerMessage,
   readView,
@@ -19,6 +20,7 @@ import { passHeaders } from "./session";
 import { ACTIVITY_TICK_MS, activityStep, stepDuration, type ActivityState, type Visitor } from "./npcActivity";
 import { FieldDesk, targetName } from "./FieldDesk";
 import Portrait from './Portrait';
+import { INTRO_NPCS, introPortrait } from './introScript';
 import { EndingFilm } from './EndingFilm';
 import { isEndingId } from './EndingArt';
 import "../echo/echo.css";
@@ -236,18 +238,26 @@ export default function Seven({ enteringFromMenu }: { enteringFromMenu: boolean 
           铜针偏角 {danger}°
         </div>
       </header>
+      {choosingForAssembly(v) && (
+        <aside className="seven-assembly-notice" role="note">
+          <strong>今晚集会 · 钟楼广场</strong>
+          <span>想参加表态，请选「本段留在钟楼广场」。</span>
+        </aside>
+      )}
       <nav className="seven-tools" aria-label="调查工具">
+        <button disabled={busy || !!ask} onClick={() => inspect('roster')}>镇民名册</button>
         <button disabled={busy || !!ask} onClick={() => inspect("journal")}>
           手记
         </button>
         {v.phase === "act" && (
           <button
+            className={ap === 0 ? 'seven-bell-ready' : undefined}
             disabled={busy || offline || !!ask}
             onClick={() =>
               send("end", {}, "敲钟结束本段？未用的行动不会保留。")
             }
           >
-            敲钟
+            {ap === 0 ? '行动已用完 · 敲钟结束本段' : '敲钟 · 结束本段'}
           </button>
         )}
         <button disabled={busy || !!ask} onClick={() => inspect("menu")}>
@@ -291,6 +301,10 @@ export default function Seven({ enteringFromMenu }: { enteringFromMenu: boolean 
                 重新开始
               </button>
             </>
+          ) : desk === 'roster' ? (
+            <section aria-label="镇民名册"><h2>镇民名册</h2><ul className="seven-roster">
+              {INTRO_NPCS.map(n=><li key={n.id}><img src={introPortrait(n.id)} alt=""/><div><strong>{n.name} · {n.role}</strong><br/>{n.note}</div></li>)}
+            </ul></section>
           ) : desk === "journal" ? null : finished ? (
             <>
               <small>
@@ -345,11 +359,11 @@ export default function Seven({ enteringFromMenu }: { enteringFromMenu: boolean 
               ))}
             </>
           ) : null}
-          {desk && desk !== "menu" && (
+          {desk && desk !== "menu" && desk !== 'roster' && (
             <div hidden={!!ask || offline}>
               <small>{person ? `${v.player.locationName} · 当面交谈` :desk === "journal" ? "随身物件" : "现场调查"}</small>
               <h2 className="seven-name">{targetName(v, desk)} {person && <small>{person.title}</small>}</h2>
-              {feedback && <p role="status" className="seven-status seven-inline">{feedback}</p>}
+              {feedback && !conversation && <p role="status" className="seven-status seven-inline">{feedback}</p>}
               <fieldset disabled={busy || !!ask || offline}>
                 <FieldDesk key={desk} v={v} id={desk} send={send} />
               </fieldset>
@@ -360,8 +374,9 @@ export default function Seven({ enteringFromMenu }: { enteringFromMenu: boolean 
               {person?'告辞':'合上'}
             </button>
           )}
-          </div>
-        </aside>
+           </div>
+           {conversation && <div className="seven-answer" role="status" aria-live="polite"><strong>{person.name}的回应</strong><p key={feedback}>{feedback || '等你开口。'}</p></div>}
+         </aside>
       )}
       {feedback && (!panel || offline) && <footer className="seven-status seven-toast" role="status">{feedback}</footer>}
     </div>

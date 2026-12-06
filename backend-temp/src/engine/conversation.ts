@@ -16,7 +16,20 @@ import { addMemory } from '../core/log.ts';
 import { fieldKnowledge } from './threads/fieldwork.ts';
 
 interface Hint {key:string; question:string}
-interface Speech {say:string; source?:Source; hint?:Hint; social?:Choice; agrees?:boolean; recovery?:'model'|'silence'}
+interface Speech {say:string; source?:Source; hint?:Hint; social?:Choice; agrees?:boolean; declined?:boolean; recovery?:'model'|'silence'}
+
+export function replyStance(speech:Speech) {
+  if (speech.recovery === 'silence') return '沉默';
+  if (speech.recovery || speech.declined) return '回避';
+  switch (speech.source?.kind) {
+    case 'account': return '掩饰 · 谎话';
+    case 'secret': case 'witness': return '实话 · 亲历';
+    case 'belief': return '个人判断';
+    case 'evidence': return '引用证据 · 待核实';
+    case 'memory': return '回忆或转述 · 待核实';
+    default: return speech.social || speech.agrees ? '回应请求' : '普通交谈';
+  }
+}
 interface Offer extends Hint {token:string; draft?:{text:string; speech:Speech}}
 interface Thread {slot:string; offer?:Offer; seen:Set<string>; collected:Set<string>}
 const sessions=new WeakMap<World,Map<NpcId,Thread>>();
@@ -24,7 +37,15 @@ function thread(ctx:Ctx,id:NpcId) {
   const slot=`${ctx.w.day}/${ctx.w.slot}`;
   const game=sessions.get(ctx.w) ?? new Map<NpcId,Thread>();
   const t=game.get(id) ?? {slot,seen:new Set<string>(),collected:new Set<string>()} as Thread;
-  if(t.slot!==slot) {delete t.offer; t.slot=slot;}
+  if(t.slot!==slot) {
+    // A remembered question survives an awkward exchange or the end of a shift.
+    // Never reuse a paid draft from an earlier world state.
+    const old=t.offer;
+    if (old && t.seen.has(old.key) && !t.collected.has(old.key)) {
+      t.offer={key:old.key,question:old.question,token:randomUUID()};
+    } else delete t.offer;
+    t.slot=slot;
+  }
   sessions.set(ctx.w,game); game.set(id,t);
   return t;
 }
@@ -87,9 +108,13 @@ export async function proposeSpeech(ctx:Ctx,rt:AgentRuntime,id:NpcId,text:string
   try {
     rt.stats.calls++;
     const fieldRule=action?.field?' 现在有人就现场事项征询你；field是请求，不是已经发生的事实。只有根据玩家实际的话愿意实施该请求、并明确表达同意时输出 agrees:true，拒绝、含糊、请求无关则为 false。不得代别人同意。':'';
-    const raw=object(parseModelText(await callDialogueModel(rt.cfg,direction+'\n'+socialDirection+fieldRule+' truce 表示承诺今晚不对玩家动手。',{task:'conversation',...input})));
+    const answerRule=' 调查答复要用完整句明确说清知道什么；不愿答就明确婉拒并设 declined:true，不要用半句吊胃口。开口方式只影响语气、记忆和关系，不因曾经的措辞永久拒绝同一线索。';
+    const raw=object(parseModelText(await callDialogueModel(rt.cfg,direction+'\n'+socialDirection+fieldRule+answerRule+' truce 表示承诺今晚不对玩家动手。',{task:'conversation',...input})));
     const say=line(raw?.say,350), source=sources.find(s=>s.key===raw?.source);
     if(!raw || !say || (raw.source!==null && !source)) {rt.stats.invalid++;return recover(ctx,rt,id,text,'generation_format');}
+    if (/(?:…+|\.{2,}|[，、：:])(?:[。！？!?」”]*)$/.test(say) || (source && raw.declined === true)) {
+      rt.stats.invalid++; return recover(ctx,rt,id,text,'generation_format');
+    }
     const hintObj=object(raw.hint), hintSource=sources.find(s=>s.key===hintObj?.key), question=line(hintObj?.question,120);
     const key=billingKey(ctx,id,hintSource);
     const hint=key && question && key!==billingKey(ctx,id,source) ? {key,question}:undefined;
@@ -99,10 +124,11 @@ export async function proposeSpeech(ctx:Ctx,rt:AgentRuntime,id:NpcId,text:string
     rt.stats.calls++;
     phase='review_transport';
     const agrees=!!action?.field && raw.agrees===true;
-    const result=object(parseModelText(await callDialogueModel(rt.cfg,review+'\n'+socialDirection+fieldRule+'\n同时核对 agrees、social 是否由本轮实际请求及回答支持，未同意的行动不得通过。',{task:'verify_speech',...input,proposed:{say,source:raw.source,hint,social,agrees}})));
+    const declined=raw.declined===true;
+    const result=object(parseModelText(await callDialogueModel(rt.cfg,review+'\n'+socialDirection+fieldRule+'\n实质消息必须说完并包含可理解的具体信息；铺垫、复述问题、半句话不得当作披露。核对 declined 是否与婉拒一致，agrees、social 是否由本轮实际请求及回答支持。',{task:'verify_speech',...input,proposed:{say,source:raw.source,hint,social,agrees,declined}})));
     if(result?.ok!==true) {rt.stats.invalid++;return recover(ctx,rt,id,text,result?.ok===false?'review_rejected':'review_format');}
     rt.stats.ok+=2;
-    return {say,source,hint,social,agrees};
+    return {say,source,hint,social,agrees,declined};
   } catch {rt.stats.invalid++;return recover(ctx,rt,id,text,phase);}
 }
 
@@ -112,17 +138,19 @@ export function finishDeflection(ctx:Ctx,id:NpcId,text:string,speech:Speech) {
   const silent=speech.recovery==='silence';
   recordSpeech(ctx,id,text,silent?undefined:speech.say,undefined,false);
   if(!silent) logExchange(ctx,id,text,speech.say);
-  return done(speech.say,{say:speech.say,source:silent?'narration':'model',cost:0});
+  return done(speech.say,{say:speech.say,stance:replyStance(speech),source:silent?'narration':'model',cost:0});
 }
 
 export function commitSpeech(ctx:Ctx,id:NpcId,text:string,speech:Speech) {
+  if (!speech.declined) ctx.w.flags[`fieldContact:${id}`]=true;
   const t=thread(ctx,id), key=billingKey(ctx,id,speech.source);
   recordSpeech(ctx,id,text,speech.say,speech.source,!!key && !t.collected.has(key));
   logExchange(ctx,id,text,speech.say);
   if(speech.social) acceptChoice(ctx,id,speech.social,speech.say);
   if(key) t.collected.add(key);
   const hint=speech.hint;
-  t.offer=hint && !t.collected.has(hint.key) ? {...hint,token:randomUUID()}:undefined;
+  if(t.offer && t.collected.has(t.offer.key)) delete t.offer;
+  if(hint && !t.collected.has(hint.key) && t.offer?.key!==hint.key && !(t.offer && t.seen.has(t.offer.key))) t.offer={...hint,token:randomUUID()};
 }
 
 // A visit conveys only the introduction or the answer actually given, and only
@@ -174,5 +202,5 @@ export async function converse(ctx:Ctx,rt:AgentRuntime,id:NpcId,action:string,te
   commitSpeech(ctx,id,text,speech);
   if(isNew) ctx.w.player.talksThisSlot[id]=used+1;
   if(paid) ctx.w.player.ap--;
-  return done(speech.say,{say:speech.say,source:'model',cost:Number(paid)});
+  return done(speech.say,{say:speech.say,stance:replyStance(speech),source:'model',cost:Number(paid)});
 }

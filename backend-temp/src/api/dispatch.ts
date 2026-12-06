@@ -36,10 +36,10 @@ export async function dispatch(game: Game, op: string, b: Record<string, unknown
       if (b["buy"] === true) t.buy = true;
       const result=await game.talk(t);
       if (!result.ok || !result.data) return result;
-      // Truth/lie and model diagnostics are engine-only, not player dialogue.
+      // Show the public response label; keep internal weights and diagnostics private.
       const {say,notes}=result.data;
         const visible=t.buy && Array.isArray(notes)?notes.filter(n=>typeof n==='string' && n.startsWith('买到一条消息：')):[];
-        return {ok:true,msg:String(say??''),data:{say,notes:visible,source:result.data.source,cost:result.data.cost}};
+        return {ok:true,msg:String(say??''),data:{say,notes:visible,stance:result.data.stance,source:result.data.source,cost:result.data.cost}};
     }
     case "vote": return await game.vote((s("choice") ?? "弃权") as "弃权");
     case "end": return await game.endSlot();

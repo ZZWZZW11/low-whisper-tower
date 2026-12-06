@@ -8,7 +8,7 @@ import { getSusp, getTrust } from "../core/state.ts";
 import type { Claim, LocId, NpcId, PlanItem } from "../core/types.ts";
 import { NPC_IDS } from "../core/types.ts";
 import { evidenceAgainst, learn, newEvidence } from "../rules/evidence.ts";
-import { deliverClaim, makeClaim, retellIntensity } from "../rules/rumor.ts";
+import { deliverClaim, makeClaim, retellIntensity, retellWords } from "../rules/rumor.ts";
 import { addSusp, questionThreshold } from "../rules/suspicion.ts";
 import { knownRefs, makeRequest } from "./context.ts";
 
@@ -109,9 +109,10 @@ export function resolveBehaviors(ctx: Ctx): void {
       const c = w.claims.find((x) => x.id === p.claimId);
       const listener = p.target as NpcId;
       if (!c || !w.npcs[listener].alive || w.npcs[listener].location !== p.loc || n.retoldThisSlot >= cfg.p.rumor.perNpcPerSlot) continue;
-      const child = makeClaim(ctx, { kind: c.kind, subject: c.subject, text: c.text, origin: c.origin, speaker: id, location: p.loc, parentId: c.id, hops: c.hops + 1, intensity: retellIntensity(ctx, id), isLie: false, ...(c.evidenceId ? { evidenceId: c.evidenceId } : {}) });
+      const words = retellWords(ctx, id, c);
+      const child = makeClaim(ctx, { kind: c.kind, subject: c.subject, text: words, origin: c.origin, speaker: id, location: p.loc, parentId: c.id, hops: c.hops + 1, intensity: retellIntensity(ctx, id), isLie: false, ...(c.evidenceId ? { evidenceId: c.evidenceId } : {}) });
       deliverClaim(ctx, child, id, [listener], 1);
-      addMemory(w, { holder: id, kind: "told", text: c.text, speaker: id, location: p.loc, claimId: child.id });
+      addMemory(w, { holder: id, kind: "told", text: words, speaker: id, location: p.loc, claimId: child.id });
       n.retoldThisSlot += 1;
       addEvent(w, { kind: "retell", actor: id, target: listener, location: p.loc, text: `${cfg.npcById[id]?.name}向${cfg.npcById[listener]?.name}转述`, visibility: "present", knownBy: [id, listener], data: { claim: child.id, parent: c.id } });
     } else if (p.behavior === "B02" && p.claimId) {

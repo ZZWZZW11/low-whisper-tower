@@ -2,7 +2,19 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { entryPose, stageMarks } from "../src/seven/map.ts";
 import { maps, path, dirs, pass } from "../src/roam/world.ts";
-import { people, noteText, playerMessage } from "../src/seven/client.ts";
+import { choosingForAssembly, locationConfirmation, people, noteText, playerMessage } from "../src/seven/client.ts";
+
+test('集会选址：广场直接出席，去别处须确认错过表态且保留夜间擅入提醒', () => {
+  const view = { phase: 'choose_location', assembly: { today: true }, time: { slot: 'evening' } };
+  const away = { loc: 'L2', name: '白芷堂', reason: '夜里锁门' };
+  assert.ok(choosingForAssembly(view));
+  assert.equal(locationConfirmation(view, {loc:'L1'}), undefined);
+  assert.match(locationConfirmation(view, away), /夜里锁门.*白芷堂.*错过.*表态/s);
+  for (const change of [{assembly:null}, {phase:'act'}, {time:{slot:'morning'}}]) {
+    assert.ok(!choosingForAssembly({...view, ...change}));
+    assert.equal(locationConfirmation({...view, ...change}, away), away.reason);
+  }
+});
 
 test("七日局：六处门、每处物件与六人同场的站位均可步行接近", () => {
   const locs = ["L1", "L2", "L3", "L4", "L5", "L6"];
@@ -33,6 +45,8 @@ test("七日局：六处门、每处物件与六人同场的站位均可步行�
   }
 });
 test("镇民的私下权重不随对白、盟友线索或集会日志显示", () => {
+  assert.equal(playerMessage('talk',{ok:true,data:{say:'我巡过夜。',stance:'掩饰 · 谎话',cost:1,notes:['怀疑 +10']}}),'【掩饰 · 谎话】消耗 1 行动\n我巡过夜。');
+  assert.equal(playerMessage('conversation',{ok:true,data:{say:'改天吧。',stance:'回避',cost:0}}),'【回避】未扣行动\n改天吧。');
   assert.equal(
     playerMessage("talk", {
       ok: true,

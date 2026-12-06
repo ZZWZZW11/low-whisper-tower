@@ -7,6 +7,30 @@ import { conversationView } from '../src/engine/conversation.ts';
 import { useModel } from './dialogueFixture.ts';
 
 const root=join(import.meta.dirname,'..');
+
+test('半句不结算；一次试探未果，次日仍可追问并按原规则结算',async()=>{
+  const g=await Game.start({root,seed:7}); await g.chooseLocation('L1');
+  const hint={key:'account:N04',question:'昨晚巡过夜吗？'};
+  useModel(g,q=>{
+    if(q.playerSaid==='打个招呼') return {say:'我脚上还湿着。',source:null,hint};
+    if(q.playerSaid==='后来呢') return {say:'那天晚上啊....',source:hint.key};
+    if(q.playerSaid==='说清楚') return {say:'换个时候再谈。',source:null,declined:true};
+    return {say:'昨晚我沿街巡了一圈。',source:hint.key};
+  },true,'这件事我先不谈。');
+  await g.conversation('N04','say','打个招呼','');
+  const token=conversationView(g.ctx,'N04').offer!; await g.conversation('N04','preview','',token);
+  const before=g.w.player.ap;
+  for (const text of ['后来呢','说清楚']) {
+    const r=await g.talk({target:'N04',kind:'probe',text});
+    assert.equal(r.data?.stance,'回避'); assert.equal(r.data?.cost,0);
+  }
+  assert.equal(g.w.player.ap,before); assert.equal(g.w.player.talksThisSlot.N04??0,0);
+  assert.ok(!g.w.clueBook.some(c=>c.text.includes('那天晚上啊')));
+  g.w.day++;const follow=conversationView(g.ctx,'N04');
+  assert.equal(follow.question,hint.question); assert.notEqual(follow.offer,token);
+  const r=await g.conversation('N04','confirm','',follow.offer!);
+  assert.equal(r.data?.stance,'掩饰 · 谎话');assert.equal(r.data?.cost,1);
+});
 afterEach(()=>mock.restoreAll());
 
 test('六人的两种发言入口都逐轮调用服务，直接返回当轮生成的原话',async()=>{
@@ -21,7 +45,7 @@ test('六人的两种发言入口都逐轮调用服务，直接返回当轮生�
     const r=await g.talk({target:id,kind:'probe',text:'再说一遍？'});
     assert.equal(r.data?.say,`${nonce}:3`);
     assert.equal(transport.mock.callCount(),6);
-    assert.equal(g.w.player.ap,2); transport.mock.restore();
+    assert.equal(g.w.player.ap,3,'只回应但未提供调查消息的试探不扣点'); transport.mock.restore();
   }
 });
 

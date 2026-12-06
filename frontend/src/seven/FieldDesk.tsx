@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { limitPlayerText } from "./input";
-import { noteText, people, type Send, type View } from "./client";
+import { locationConfirmation, noteText, people, type Send, type View } from "./client";
 
 const kinds = {
   free: "自由发言",
@@ -102,7 +102,7 @@ export function FieldDesk({
         <p>{choice.reason ?? "钟响之前，你只能在这一处调查。"}</p>
         <button
           disabled={!choice.open}
-          onClick={() => send("choose", { loc: id }, choice.reason)}
+          onClick={() => send("choose", { loc: id }, locationConfirmation(v, choice))}
         >
           本段留在{choice.name}
         </button>
@@ -111,8 +111,9 @@ export function FieldDesk({
   return (
     <>
       {act && (journal||npc||id.startsWith('O')||id==='agenda') && <section className="seven-fieldwork" aria-label="现场事项">
-        {(v.fieldwork??[]).filter(f=>journal || (!f.blocked && f.label && (npc?f.actor===id:!f.actor))).map(f=><details key={f.id} data-field-thread={f.id}>
-          <summary>{f.title} · {f.step}/{f.total}</summary>
+        {journal && <p>已接手的事项记在这里。要找新事项，先到现场观察，或找当事人交谈。</p>}
+        {(v.fieldwork??[]).filter(f=>journal ? f.step>0 : !f.blocked && f.label && (npc?f.actor===id:!f.actor)).map(f=><details key={f.id} data-field-thread={f.id}>
+          <summary>{f.step ? f.title : f.label} · {f.step ? `已完成 ${f.step} 步，共 ${f.total} 步` : `尚未开始，共 ${f.total} 步`}</summary>
           {f.history.map((entry,i)=><p key={i}>{entry}</p>)}
           {f.label && <><p>{f.label}{f.blocked?` · ${f.blocked}`:''}</p>
             {!f.blocked && (journal||f.actor===id||!f.actor) && <>{f.actor && <label>当面怎么说 · {people[f.actor as keyof typeof people]}<textarea rows={2} value={utterance} onChange={e=>setUtterance((e.nativeEvent as InputEvent).isComposing ? e.target.value : limitText(e.target.value))} onCompositionEnd={e=>setUtterance(limitText(e.currentTarget.value))} placeholder={f.label}/></label>}
@@ -265,6 +266,7 @@ export function FieldDesk({
               : <button onClick={()=>send('conversation',{npc:id,action:'preview',token:npc.conversation!.offer!})}>看看怎么问（看后追问需 1 行动）</button>)}
           </>}
           <details><summary>回应 · 发言与出示证物</summary>
+          <small>开口方式会影响关系和对方的记忆。这次没问到，可以换个问法再来。只询问或试探、没有得到消息或承诺时不扣行动；出示证物、付价或交易按原价结算。</small>
           <label>
             开口方式
             <select value={kind} onChange={(e) => setKind(e.target.value)}>
@@ -306,7 +308,7 @@ export function FieldDesk({
               })
             }
           >
-            开口 · 1 行动
+            {kind === 'ask' || kind === 'probe' ? '询问 · 最多 1 行动' : '开口 · 1 行动'}
           </button>
           </details>
           {id === "N05" && (

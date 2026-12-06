@@ -5,8 +5,6 @@ import { WeatherClock } from '../roam/weather';
 import './intro.css';
 
 const STEPS = 6;
-// 前四页文字逐行演完的时刻（ms）：最后一行的 animationDelay + 0.9s 动画时长
-const AUTO_END_MS = [3150, 3150, 4100, 6950];
 const RULES: Array<{ term: string; lines: string[] }> = [
   { term: '行动点', lines: ['每个时段三点，', '用完就只能走动、看人。'] },
   { term: '余音', lines: ['倾听和施展能力的本钱。', '耳朵太勤快，会被察觉。'] },
@@ -40,7 +38,6 @@ export default function Intro({ onDone }: { onDone: () => void }) {
   const [step, setStep] = useState(0);
   const [picked, setPicked] = useState<string | null>(null);
   const done = useRef(false);
-  const wheelLock = useRef(0);
   const finish = useCallback(() => {
     if (done.current) return;
     done.current = true;
@@ -58,7 +55,7 @@ export default function Intro({ onDone }: { onDone: () => void }) {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') { finish(); return; }
       const tag = (e.target as HTMLElement | null)?.tagName;
-      if (tag === 'BUTTON' || tag === 'INPUT' || tag === 'TEXTAREA') return;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || (tag === 'BUTTON' && (e.key === 'Enter' || e.key === ' '))) return;
       if (e.key === 'ArrowLeft') { e.preventDefault(); prev(); }
       else if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowRight') {
         e.preventDefault();
@@ -69,14 +66,6 @@ export default function Intro({ onDone }: { onDone: () => void }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [next, prev, finish]);
 
-  // 叙事四页：文字演完后 2 秒没有翻页操作，自动翻到下一页；任何翻页都会重置计时
-  useEffect(() => {
-    if (step > 3) return;
-    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const wait = (reduced ? 400 : AUTO_END_MS[step]) + 2000;
-    const t = window.setTimeout(() => next(), wait);
-    return () => window.clearTimeout(t);
-  }, [step, next]);
 
   // 左半屏回上页，右半屏去下页；点在按钮上时不翻页。
   const onStageClick = (e: React.MouseEvent<HTMLElement>) => {
@@ -84,15 +73,6 @@ export default function Intro({ onDone }: { onDone: () => void }) {
     const rect = e.currentTarget.getBoundingClientRect();
     if (e.clientX - rect.left < rect.width / 2) prev();
     else next();
-  };
-  // 滚轮翻页，带节流，避免触控板一次滑过好几页。
-  const onWheel = (e: React.WheelEvent) => {
-    if (Math.abs(e.deltaY) < 24) return;
-    const now = performance.now();
-    if (now - wheelLock.current < 500) return;
-    wheelLock.current = now;
-    if (e.deltaY > 0) next();
-    else prev();
   };
 
   const chosen = INTRO_NPCS.find((n) => n.id === picked) ?? null;
@@ -168,7 +148,7 @@ export default function Intro({ onDone }: { onDone: () => void }) {
   }, []);
 
   return (
-    <main className="seven intro" aria-label="开场导入" onWheel={onWheel}>
+    <main className="seven intro" aria-label="开场导入">
       <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden="true">
         <filter id="intro-crack" x="-5%" y="-5%" width="110%" height="110%">
           <feTurbulence type="fractalNoise" baseFrequency="0.55" numOctaves="2" seed="7" result="n" />
@@ -307,11 +287,13 @@ export default function Intro({ onDone }: { onDone: () => void }) {
         </div>
       </section>
       <footer className="intro-foot">
+        <button type="button" onClick={prev} disabled={step === 0}>← 上一页</button>
         <div className="intro-dots" aria-hidden="true">
           {Array.from({ length: STEPS }, (_, i) => (
             <i key={i} data-on={i === step || undefined} />
           ))}
         </div>
+        <button type="button" onClick={next}>{step === STEPS - 1 ? '入镇' : '下一页 →'}</button>
       </footer>
     </main>
   );

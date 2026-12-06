@@ -43,6 +43,21 @@ export function makeClaim(ctx: Ctx, c: NewClaim): Claim {
 
 export interface Delivery { hearer: NpcId; degree: number; delta: number }
 
+/** Only attribute the source available at this hop. A board signature is not proof of authorship. */
+export function retellWords(ctx: Ctx, teller: NpcId, claim: Claim): string {
+  const quote = `『${claim.text}』`;
+  if (ctx.w.board.some(message => message.claimId === claim.id)) return `酒牌上有这么一句：${quote}`;
+  const speaker = claim.speaker === 'PLAYER' ? '那位修钟匠' : ctx.cfg.npcById[claim.speaker]?.name;
+  if (!speaker || claim.origin === 'ANON' && !claim.parentId) return `有个说法是：${quote}`;
+  if (claim.parentId || claim.hops > 0) return `${speaker}传来的说法是：${quote}`;
+  const lead: Record<NpcId, string> = {
+    N01: `照${speaker}本人的说法`, N02: `${speaker}的原话`,
+    N03: `我只敢转述${speaker}那句话`, N04: `先说清楚啊，${speaker}当时是这么说的`,
+    N05: `这话记在${speaker}账上`, N06: `……${speaker}说过`,
+  };
+  return `${lead[teller]}：${quote}`;
+}
+
 /** 信念更新：与旧信念差 >30 保持旧信念，否则取加权平均（9.6）。 */
 function updateBelief(ctx: Ctx, h: NpcId, about: string, degree: number, basis: string): void {
   const { w } = ctx;

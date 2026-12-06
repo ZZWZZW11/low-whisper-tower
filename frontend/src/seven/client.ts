@@ -81,6 +81,16 @@ export interface View {
     casualties: string[];
   } | null;
 }
+export function choosingForAssembly(v: View) {
+  return v.phase === 'choose_location' && v.assembly?.today === true && v.time.slot === 'evening';
+}
+
+export function locationConfirmation(v: View, choice: View['choices'][number]) {
+  if (!choosingForAssembly(v) || choice.loc === 'L1') return choice.reason;
+  return [choice.reason, `留在${choice.name}会错过今晚钟楼广场的集会，不能参加表态。仍要留在这里吗？`]
+    .filter(Boolean).join('\n');
+}
+
 export type Op =
   | 'fieldwork'
   | "choose"
@@ -108,7 +118,7 @@ export type Send = (op: Op, fields?: Fields, confirmation?: string) => void;
 type Result = {
   ok?: boolean;
   msg?: string;
-  data?: { say?: string; notes?: string[]; confirm?:string; source?:string };
+  data?: { say?: string; notes?: string[]; confirm?:string; source?:string; stance?:string; cost?:number };
 };
 function checkView(raw: View): View {
   if (
@@ -152,9 +162,10 @@ export async function submit(op: Op, fields: Fields, rid: string) {
 }
 export function playerMessage(op: Op, r: Result) {
   if (r.ok === false) return (r.msg || "这次行动没能完成。").split("\n")[0];
-  if (op === 'conversation') return r.data?.say??r.msg??'';
+  const status=r.data?.stance ? `【${r.data.stance}】${typeof r.data.cost === 'number' ? (r.data.cost ? `消耗 ${r.data.cost} 行动` : '未扣行动') : ''}\n` : '';
+  if (op === 'conversation') return status+(r.data?.say??r.msg??'');
   if (op === "talk")
-    return [
+    return status+[
       r.data?.say,
       ...(r.data?.notes || []).filter(note=>note.startsWith('买到一条消息：') || note==='未付价码，交易未完成。' || note==='没有可交易的新消息。'),
     ]

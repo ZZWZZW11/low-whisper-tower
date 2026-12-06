@@ -12,7 +12,7 @@ import { addSusp } from "../rules/suspicion.ts";
 import { addDanger } from "../rules/town.ts";
 import { done, fail, spendAp } from "./actions.ts";
 import type { ActResult } from "./actions.ts";
-import { proposeSpeech, commitSpeech, finishDeflection } from './conversation.ts';
+import { proposeSpeech, commitSpeech, finishDeflection, replyStance } from './conversation.ts';
 import { hearersOfPlayer, npcsHere, walkTo } from "./scene.ts";
 
 export const DIALOGUE_KINDS = ["ask", "probe", "lie", "threat", "friendly", "promise", "help", "soothe", "free"] as const;
@@ -52,6 +52,11 @@ export async function talk(ctx: Ctx, rt: AgentRuntime, t: TalkInput): Promise<Ac
     shown:t.evidenceId ? w.evidence.find(e=>e.id===t.evidenceId)?.text : undefined,
     purchase:t.buy ? {available:!!goods,goods:w.flags['order:waiting']?'密封交给白芷，不得向付款人透露内容':goods?.text} : undefined});
   if (speech.recovery) return finishDeflection(ctx,id,text,speech);
+  // An unanswered inquiry leaves a conversational memory, not a paid investigation.
+  if ((t.kind==='ask' || t.kind==='probe') && !t.buy && !t.gift && !t.evidenceId && !speech.source && !speech.social) {
+    commitSpeech(ctx,id,text,speech);
+    return done(speech.say,{say:speech.say,source:'model',stance:replyStance(speech),cost:0});
+  }
   spendAp(ctx,cfg.p.actionsCost.talk);
   w.player.talksThisSlot[id] = used + 1;
   walkTo(ctx,id);
@@ -122,7 +127,7 @@ export async function talk(ctx: Ctx, rt: AgentRuntime, t: TalkInput): Promise<Ac
   }
 
   commitSpeech(ctx,id,text,speech);
-  return done(speech.say,{say:speech.say,source:'model',notes});
+  return done(speech.say,{say:speech.say,source:'model',stance:replyStance(speech),cost:cfg.p.actionsCost.talk,notes});
 }
 
 /**

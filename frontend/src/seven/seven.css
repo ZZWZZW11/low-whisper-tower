@@ -26,6 +26,8 @@
 .seven-hud strong {display:block;font-size:24px;line-height:1.2;font-weight:normal}
 .seven-hud small,.seven-counts {font-size:15px;line-height:1.4}
 .seven-tools {position:absolute;right:12px;top:12px;display:flex;gap:4px}
+.seven-assembly-notice {position:absolute;z-index:3;top:88px;left:12px;max-width:calc(100% - 24px);box-sizing:border-box;pointer-events:none;border:8px solid transparent;border-image:var(--paper);padding:1px 8px;font-size:16px}
+.seven-assembly-notice strong {display:block;color:#783727}
 .seven button,.seven summary,.seven .touch-hint:not(:empty),.seven .seven-toast {
   background:transparent; border:9px solid transparent; border-image:var(--plank);color:#fff1d2;
   font-family:inherit; box-shadow:none; border-radius:0; padding:1px 8px;
@@ -48,6 +50,15 @@
 .seven-portrait img {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 22%}
 .seven-dialogue .seven-reading {max-height:min(40dvh,360px);min-height:195px;overflow:auto;padding:2px 8px 5px 0;overscroll-behavior:contain}
 .seven-reading>div>small,.seven-sheet>small {color:#665742;font-size:15px}
+.seven-dialogue .seven-portrait {grid-column:1;grid-row:1 / 3}
+.seven-dialogue .seven-reading {grid-column:2;grid-row:1;min-height:0;max-height:none}
+.seven .seven-dialogue {grid-template-rows:minmax(0,1fr) auto;height:min(56dvh,460px)}
+.seven .seven-answer {grid-column:2;grid-row:2;border-top:2px solid #886c45;padding:3px 8px 4px 0;font-size:16px}
+.seven-answer strong {color:#66482c}.seven-answer p {white-space:pre-line;max-height:12dvh;overflow:auto}
+.seven-roster {display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:8px;padding:0;list-style:none}
+.seven-roster li {display:flex;align-items:center;gap:8px}.seven-roster img {width:48px;height:60px;object-fit:cover}
+.seven-tools {max-width:calc(100% - 12px);flex-wrap:wrap}
+.seven-tools .seven-bell-ready {outline:2px solid #e8c87a;outline-offset:1px}
 .seven-sheet h1,.seven-sheet h2,.seven-sheet h3 {font-weight:normal;margin:2px 0 6px;line-height:1.3}
 .seven-sheet h2 {font-size:24px}.seven-sheet h3 {font-size:19px}
 .seven .seven-name {display:table;font-size:24px;padding:0 6px;margin:2px 0 6px}
@@ -67,6 +78,7 @@
 @media(max-width:640px){
   .seven {font-size:16px}.seven-hud {top:6px;left:6px;gap:7px;padding:0 3px}.seven-hud strong {font-size:18px}
   .seven-tools {top:78px;left:6px;right:auto}.seven-tools button {font-size:15px}
+  .seven-assembly-notice {top:120px;left:6px;font-size:15px}
   .seven .seven-dialogue {width:calc(100% - 10px);grid-template-columns:minmax(70px,30%) minmax(0,1fr);gap:5px;border-width:10px}
   .seven .seven-sheet {bottom:max(4px,env(safe-area-inset-bottom));max-height:52dvh}
   .seven-dialogue .seven-reading {max-height:44dvh;min-height:0;padding-right:1px}

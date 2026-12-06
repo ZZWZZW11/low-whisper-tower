@@ -6,6 +6,31 @@ import type { NpcId } from "../src/core/types.ts";
 
 const root = pjoin(import.meta.dirname, "..");
 
+test('旁听和后续记忆一致：白芷引用修钟匠，不会自称修钟匠', async () => {
+  const { makeClaim, retellWords } = await import('../src/rules/rumor.ts');
+  const { prepareScene } = await import('../src/engine/overhear.ts');
+  const { resolveBehaviors } = await import('../src/engine/npc.ts');
+  const g = await Game.start({ root, seed: 11 });
+  await g.chooseLocation('L1');
+  const text = '我是外乡修钟匠，我刚到镇上。';
+  const claim = makeClaim(g.ctx, {kind:'info', subject:'N04', text, origin:'PLAYER', speaker:'PLAYER', location:'L1'});
+  g.w.npcs.N03.location = g.w.npcs.N05.location = 'L1';
+  g.w.npcPlan.N03 = {loc:'L1',behavior:'B01',target:'N05',claimId:claim.id,reason:'测试',source:'rule'};
+  prepareScene(g.ctx);
+  const scene = g.w.scene.find(s => s.claimId === claim.id)!;
+  g.w.npcDist.N03 = 2; g.ctx.rng.next = () => 0.8;
+  assert.ok(g.eavesdrop(scene.id).ok);
+  const words = `我只敢转述那位修钟匠那句话：『${text}』`;
+  assert.equal(scene.lines[0], `白芷：「${words}」`);
+  resolveBehaviors(g.ctx);
+  const relay = g.w.claims.find(c => c.parentId === claim.id && c.speaker === 'N03')!;
+  assert.equal(relay.text, words);
+  assert.ok(g.w.memories.some(m => m.holder === 'N05' && m.claimId === relay.id && m.text === words));
+  assert.match(retellWords(g.ctx, 'N05', relay), /^白芷传来的说法/);
+  const anonymous = makeClaim(g.ctx, {kind:'info', subject:'N04', text, origin:'ANON', speaker:'PLAYER', location:'L3'});
+  assert.ok(!retellWords(g.ctx,'N03',anonymous).split('『')[0].includes('修钟匠'));
+});
+
 async function withTalk(): Promise<{ g: Game; id: string }> {
   const g = await Game.start({ root, seed: 11 });
   await g.chooseLocation("L1");

@@ -46,6 +46,8 @@ export function fieldView(ctx:Ctx) {
     const past=records(ctx,t.id),b=t.beats[past.length];
     const blocked=b?barrier(ctx,t,b):undefined;
     if(!past.length && (!b||blocked)) return [];
+    const actor=b && resolveActor(ctx,t,b);
+    if (!past.length && !ctx.w.flags[actor ? `fieldContact:${actor}` : `fieldSite:${ctx.w.player.location}`]) return [];
     return [{id:t.id,title:t.title,step:past.length,total:t.beats.length,label:b?.label,actor:b&&resolveActor(ctx,t,b),site:b?.site,blocked,history:past.map(p=>p.result)}];
   });
 }

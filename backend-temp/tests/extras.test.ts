@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { Game } from "../src/engine/game.ts";
 import { fireEcho } from "../src/engine/board.ts";
 import { afterEach, mock } from 'node:test';
-import { useModel } from './dialogueFixture.ts';
+import { fixtureReply, useModel } from './dialogueFixture.ts';
 afterEach(()=>mock.restoreAll());
 import { killNpc } from "../src/rules/death.ts";
 import { finalizeVote } from "../src/rules/vote.ts";
@@ -74,7 +74,7 @@ test("腐化：先知软肋、先投其所好；第二种手段升到 2 级；�
   const g = await Game.start({ root, seed: 1 });
   await g.chooseLocation("L3");
   assert.equal((await g.corrupt("N05", "money")).ok, false, "还不知道软肋");
-  useModel(g);
+  useModel(g,q=>q.playerSaid==='最近有什么消息？' ? {say:'酒钱另算，消息有价。',source:'offer:N05'} : fixtureReply(q));
   await g.talk({ target: "N05", kind: "ask", text: "最近有什么消息？" });
   assert.equal((await g.corrupt("N05", "promise")).ok, false, "首次必须是对口手段（柳三娘要钱）");
   const r1 = await g.corrupt("N05", "money");

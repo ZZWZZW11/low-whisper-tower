@@ -6,6 +6,17 @@ import { playerView } from '../src/api/view.ts';
 import { useModel } from './dialogueFixture.ts';
 const root=join(import.meta.dirname,'..');
 
+test('首晨未调查时不展示事项；观察只出现本地事项，与当事人交谈再出现其事项',async()=>{
+ const g=await Game.start({root,seed:11});await g.chooseLocation('L1');
+ assert.deepEqual(playerView(g).fieldwork,[]);
+ assert.ok(g.observe().ok);
+ const local=playerView(g).fieldwork;assert.ok(local.length>0);assert.ok(local.every(f=>!f.actor));
+ const model=useModel(g,()=>({say:'你想先从哪儿着手？',source:null}));
+ try {await g.conversation('N03','say','有事需要帮忙吗？','');
+   const found=playerView(g).fieldwork.filter(f=>f.actor);assert.ok(found.length>0);assert.ok(found.every(f=>f.actor==='N03'));
+ }finally{model.mock.restore();}
+});
+
 test('公开输入上限跟随后端配置',async()=>{
  const g=await Game.start({root,seed:1,overrides:{'input.maxTextLen':77}});
  assert.equal(playerView(g).textLimit,77);

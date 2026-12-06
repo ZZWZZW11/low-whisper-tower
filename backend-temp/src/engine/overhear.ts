@@ -6,7 +6,7 @@ import type { Ctx } from "../core/ctx.ts";
 import { addClue, addMemory } from "../core/log.ts";
 import type { LocId, NpcId } from "../core/types.ts";
 import { NPC_IDS } from "../core/types.ts";
-import { deliverClaim, makeClaim } from "../rules/rumor.ts";
+import { deliverClaim, makeClaim, retellWords } from "../rules/rumor.ts";
 import { addSusp } from "../rules/suspicion.ts";
 import { done, fail, spendAp } from "./actions.ts";
 import type { ActResult } from "./actions.ts";
@@ -26,7 +26,7 @@ export function prepareScene(ctx: Ctx): void {
     if (!c) continue;
     w.scene.push({
       id: `S${w.scene.length + 1}`, a: id, b: p.target as NpcId, behavior: "B01", claimId: c.id,
-      lines: [`${cfg.npcById[id]?.name}：「${c.text}」`, `${cfg.npcById[p.target as NpcId]?.name}：（听着，没有当场表态）`],
+      lines: [`${cfg.npcById[id]?.name}：「${retellWords(ctx, id, c)}」`, `${cfg.npcById[p.target as NpcId]?.name}：（听着，没有当场表态）`],
       eavesdropped: false, joined: false, caught: false,
     });
   }
