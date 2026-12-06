@@ -1,0 +1,61 @@
+.screen-mist {
+  position: fixed;
+  inset: 0;
+  z-index: 99;
+  overflow: hidden;
+  pointer-events: auto;
+  isolation: isolate;
+}
+.screen-mist[data-direction="home"] {
+  scale: -1 1;
+}
+.screen-mist svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.screen-mist [data-bank] {
+  animation: mist-cover 200ms steps(12, end) both;
+}
+.screen-mist[data-phase="wait"] [data-bank] {
+  animation: none;
+}
+.screen-mist[data-phase="reveal"] [data-bank] {
+  animation: mist-reveal 220ms steps(14, end) both;
+}
+.page-mist-layer {
+  position: fixed; inset: 0; margin: 0; width: 100%; height: 100%;
+  max-width: none; max-height: none; padding: 0; border: 0;
+  background: transparent; color: #f5f1d9; pointer-events: none;
+}
+.page-mist-layer::backdrop { background: transparent; pointer-events: none; }
+.screen-mist[data-phase="pass"] { pointer-events: none; }
+.screen-mist[data-phase="pass"] [data-bank] {
+  animation: mist-pass 440ms steps(26, end) both;
+}
+@keyframes mist-pass {
+  from { transform: translateX(-130%); }
+  to { transform: translateX(130%); }
+}
+@keyframes mist-cover {
+  from {
+    transform: translateX(-130%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+@keyframes mist-reveal {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(130%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .screen-mist [data-bank] {
+    animation: none;
+  }
+}

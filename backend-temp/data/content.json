@@ -1,0 +1,86 @@
+{
+  "_说明": "剧本内容：亲友、掩饰说法、场景线索、柳三娘的消息库、气泡模板、公告。数值不放这里，放 params.json。",
+  "background": [
+    "寂钟镇的钟楼钥匙三天前失踪，钟停了摆。",
+    "镇长沈砚庭出钱请来外乡修钟匠「零」修钟。",
+    "钟停摆期间，由阿朔在钟楼门口摇手铃报时。",
+    "药铺药柜的封签被人动过。"
+  ],
+  "kin": { "N04": ["N06"], "N06": ["N04"] },
+  "cover": {
+    "N01": { "text": "账目没有问题", "topic": "ledger", "prop": "clean", "keys": ["账"] },
+    "N02": { "text": "我只依程序办事", "topic": "procedure", "prop": "by_the_book", "keys": ["程序"] },
+    "N03": { "text": "封签我没碰过", "topic": "seal", "prop": "untouched", "keys": ["封签"] },
+    "N04": { "text": "我巡过夜", "topic": "key_night", "prop": "patrolled", "keys": ["巡"] },
+    "N05": { "text": "我只是个卖酒的", "topic": "trade", "prop": "just_barkeep", "keys": ["卖酒"] },
+    "N06": { "text": "我没见过钥匙", "topic": "key", "prop": "never_seen", "keys": ["没见过"] }
+  },
+  "clues": [
+    { "id": "K01", "topic": "seal", "refutes": ["untouched"], "loc": "L2", "when": "observe", "kind": "physical", "text": "药柜封签被人动过，痕迹很新", "pointsTo": "N03", "reaction": { "N03": { "F": 15 } } },
+    { "id": "K02", "topic": "key_night", "refutes": ["patrolled"], "loc": "L4", "when": "search:O06", "kind": "physical", "text": "值班簿抄页：2:10–3:40 空白，戚守一栏被涂", "pointsTo": "N04" },
+    { "id": "K03", "topic": "key_night", "refutes": ["patrolled"], "loc": "L3", "when": "observe", "kind": "physical", "text": "吧台下一只酒壶，壶底刻着「戚守」", "pointsTo": "N04" },
+    { "id": "K04", "topic": "ledger", "refutes": ["clean"], "loc": "L5", "when": "search:O07", "kind": "physical", "text": "书房账本页：修缮金去向有涂改", "pointsTo": "N01", "needAbsent": "N01" },
+    { "id": "K05", "loc": "L1", "when": "observe", "kind": "info", "text": "公告栏：钥匙昨夜失踪，封签同夜被动过；当夜值夜是戚守和阿朔，值班簿在巡查所", "pointsTo": "" },
+    { "id": "K06", "topic": "key", "refutes": ["never_seen"], "loc": "L6", "when": "observe", "kind": "physical", "text": "水车暗格边有新鲜的手印，暗格被人动过", "pointsTo": "N06" },
+    { "id": "K07", "topic": "seal", "refutes": ["untouched"], "loc": "L2", "when": "search:O04", "kind": "witness", "text": "清点册：止痛药数量对不上，字迹是白芷的", "pointsTo": "N03" }
+  ],
+  "trade": [
+    { "id": "T01", "kind": "witness", "text": "戚守那夜在半盏喝到三点，是阿朔把他扶走的", "claimKind": "alibi", "subject": "N04", "alsoPoints": "N06", "topic": "key_night", "prop": "drunk", "refutes": ["patrolled"] },
+    { "id": "T02", "kind": "hearsay", "text": "那夜白芷的药铺灯亮到半夜", "claimKind": "accuse", "subject": "N03" },
+    { "id": "T03", "kind": "hearsay", "text": "阿朔夜里总往磨坊跑", "claimKind": "accuse", "subject": "N06" },
+    { "id": "T04", "kind": "hearsay", "text": "镇长书房的账，对不上钟楼修缮金", "claimKind": "accuse", "subject": "N01" },
+    { "id": "T05", "kind": "hearsay", "text": "白芷私下卖过止痛药", "claimKind": "accuse", "subject": "N03" }
+  ],
+  "evade": {
+    "N01": "此事不便奉告，请回吧。",
+    "N02": "无可奉告。程序上我不必回答你。",
+    "N03": "这个我不想说，请你别再问了。",
+    "N04": "别问了，这事我不想提。",
+    "N05": "这条消息不卖，客官请回。",
+    "N06": "我不想说。你走吧。"
+  },
+  "unknown": {
+    "N01": "此事我并不知情，帮不上忙。",
+    "N02": "这件事我没有掌握，无法答复。",
+    "N03": "这事我不清楚，帮不上你。",
+    "N04": "这事我真不知道，问别人吧。",
+    "N05": "这个我没听说过，客官另寻别家。",
+    "N06": "我不知道。"
+  },
+  "replies": {
+    "friendly": "多谢你这么说，我记在心里了。",
+    "soothe": "好多了，多谢你。",
+    "promise": "好，你这句话我记着了。",
+    "help": "我听到了，能帮的我会帮。",
+    "lie": "你说的我记下了，我会留意。"
+  },
+  "secretClaims": {
+    "N01": { "kind": "witness", "text": "沈砚庭承认挪用过钟楼修缮金", "pointsTo": "N01", "say": "钟楼修缮金，我挪用过。这事是我的错。", "keys": ["挪用"] },
+    "N02": { "kind": "witness", "text": "贺铁承认十年前放走过纵火犯", "pointsTo": "N02", "say": "十年前，我放走了那个纵火犯。他的妻子因此死了。", "keys": ["放走"] },
+    "N03": { "kind": "witness", "text": "白芷承认私卖止痛药，封签是她动的", "pointsTo": "N03", "say": "我私卖过止痛药，药柜的封签是我动的。", "keys": ["止痛药", "封签是我"] },
+    "N04": { "kind": "witness", "text": "戚守承认那夜醉倒，没有巡夜", "pointsTo": "N04", "say": "那夜我喝醉了，在半盏睡着了，根本没有巡夜。", "keys": ["醉"] },
+    "N05": { "kind": "witness", "text": "柳三娘承认倒卖醉话情报", "pointsTo": "N05", "say": "我倒卖过客人的醉话，拿去换钱。", "keys": ["醉话"] },
+    "N06": { "kind": "witness", "text": "阿朔承认钥匙是他拿的", "pointsTo": "N06", "say": "钥匙是我拿的。我想让钟停在母亲走的那一刻。", "keys": ["钥匙是我", "是我拿"] }
+  },
+  "bubbles": {
+    "惧": ["…别被{x}发现…", "…{x}…会出事…"],
+    "愧": ["…是我的错…{x}…", "…对不起…{x}…"],
+    "贪": ["…{x}…值多少钱…", "…这笔买卖能做…"],
+    "躁": ["…{x}…受不了了…", "…快点让这一切结束…"],
+    "疑": ["…{x}…不对劲…", "…{x}…在撒谎…"],
+    "静": ["…今天还算平静…", "…钟什么时候响…"]
+  },
+  "secretBubbles": {
+    "N04": "…睡着了…不能说…",
+    "N06": "…不能让他们找到…",
+    "N03": "…封签…别被查…",
+    "N01": "…账本…不能被看见…",
+    "N02": "…当年不该放走他…",
+    "N05": "…这条消息能卖…"
+  },
+  "announce": {
+    "D1": "钥匙昨夜失踪，封签同夜被动过。",
+    "assembly": "今晚钟楼广场集会，议题：钥匙案。",
+    "lastBell": "钟只剩一次响。"
+  }
+}

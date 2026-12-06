@@ -1,0 +1,30 @@
+{
+  "_说明": "v0.8 的地点、物件、相邻关系、开放时间。来自规则书 2.1、2.2、2.5。",
+  "locations": [
+    { "id": "L1", "name": "钟楼广场", "objects": ["O01", "O02"], "features": ["长椅", "集会台"], "adjacent": ["L2", "L3", "L4", "L5"] },
+    { "id": "L2", "name": "药铺「白芷堂」", "objects": ["O03", "O04"], "features": ["后院"], "adjacent": ["L1"], "nightLocked": true,
+      "rules": { "nightIntrusionSuspicion": 15 } },
+    { "id": "L3", "name": "酒馆「半盏」", "objects": ["O05"], "features": ["吧台", "火塘角"], "adjacent": ["L1", "L6"],
+      "rules": { "eavesdropChance": 40, "eavesdropDayOnly": true } },
+    { "id": "L4", "name": "巡查所", "objects": ["O06"], "features": ["羁押间"], "adjacent": ["L1", "L5"],
+      "rules": { "noViolence": true, "suspiciousActionExtra": 5 } },
+    { "id": "L5", "name": "镇公所", "objects": ["O07"], "features": ["会客厅"], "adjacent": ["L1", "L4"], "nightLocked": true },
+    { "id": "L6", "name": "河畔旧磨坊", "objects": ["O08"], "features": [], "adjacent": ["L3"], "closedMorning": true,
+      "rules": { "noEavesdropRule": true, "privacyNote": "入夜勿近" } }
+  ],
+  "objects": [
+    { "id": "O01", "name": "钟楼门", "location": "L1", "locked": true },
+    { "id": "O02", "name": "公告栏", "location": "L1" },
+    { "id": "O03", "name": "药柜", "location": "L2", "sealed": true, "evidenceOnTouch": "封签痕迹" },
+    { "id": "O04", "name": "清点册", "location": "L2" },
+    { "id": "O05", "name": "留言酒牌", "location": "L3" },
+    { "id": "O06", "name": "值班簿", "location": "L4", "evidence": "值班簿抄页" },
+    { "id": "O07", "name": "书房账本", "location": "L5", "searchCost": 2 },
+    { "id": "O08", "name": "水车暗格", "location": "L6", "holds": "钥匙" }
+  ],
+  "slots": ["morning", "afternoon", "evening"],
+  "slotNames": { "morning": "上午", "afternoon": "下午", "evening": "晚上" },
+  "days": 7,
+  "assemblyDays": [2, 4, 6],
+  "assemblyLocation": "L1"
+}

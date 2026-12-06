@@ -1,0 +1,276 @@
+main.town-title {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  margin: 0;
+  overflow: clip;
+  isolation: isolate;
+  display: grid;
+  align-items: center;
+  justify-items: start;
+  padding: 20px clamp(18px, 7vw, 160px);
+  background: #abba86;
+}
+.town-view {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 53% center;
+  image-rendering: pixelated;
+  pointer-events: none;
+  z-index: -3;
+}
+.town-mist {
+  position: absolute;
+  top: 24%;
+  left: -5%;
+  width: 110%;
+  height: 16%;
+  background: #e4e8cd;
+  opacity: 0.23;
+  clip-path: polygon(
+    0 20%,
+    16% 20%,
+    16% 13%,
+    24% 13%,
+    24% 22%,
+    54% 22%,
+    54% 30%,
+    71% 30%,
+    71% 17%,
+    87% 17%,
+    87% 24%,
+    100% 24%,
+    100% 58%,
+    83% 58%,
+    83% 72%,
+    62% 72%,
+    62% 61%,
+    30% 61%,
+    30% 74%,
+    12% 74%,
+    12% 62%,
+    0 62%
+  );
+  animation: town-mist 26s steps(16) infinite alternate;
+  z-index: -2;
+  pointer-events: none;
+}
+@keyframes town-mist {
+  to {
+    transform: translateX(4%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .town-mist {
+    animation: none;
+  }
+}
+.signpost {
+  position: relative;
+  width: clamp(310px, 37vw, 600px);
+  max-width: 100%;
+  color: #fff1d1;
+  isolation: isolate;
+  margin-block: 5vh;
+}
+.signpost::before,
+.signpost::after {
+  content: "";
+  position: absolute;
+  top: 30px;
+  height: 100vh;
+  width: 6%;
+  background: linear-gradient(
+    to right,
+    #534332 0 18%,
+    #83674a 18% 35%,
+    #71573e 35% 80%,
+    #594735 80%
+  );
+  z-index: -1;
+}
+.signpost::before {
+  left: 16%;
+}
+.signpost::after {
+  right: 16%;
+}
+
+.sign-head,
+.sign-menu {
+  border: 5px solid #483b2d;
+  box-shadow:
+    inset 0 3px #aa8960,
+    inset 0 -3px #574630,
+    4px 5px #4a443478;
+}
+.sign-head {
+  position: relative;
+  text-align: center;
+  padding: clamp(14px, 2vw, 32px) 8px clamp(20px, 2vw, 34px);
+  background: repeating-linear-gradient(
+    0deg,
+    #5e4a37 0 2px,
+    #66503c 2px 4px,
+    #71573e 4px 32px,
+    #755b41 32px 34px
+  );
+}
+.sign-head::before,
+.sign-head::after {
+  content: "";
+  position: absolute;
+  top: 9px;
+  width: 5px;
+  height: 5px;
+  background: #d7b67c;
+  box-shadow: 1px 2px #463828;
+}
+.sign-head::before {
+  left: 10px;
+}
+.sign-head::after {
+  right: 10px;
+}
+.sign-emblem {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: center;
+  color: #d5bb88;
+}
+.sign-emblem svg {
+  width: 42px;
+  height: 24px;
+}
+.sign-emblem::before,
+.sign-emblem::after {
+  content: "";
+  width: 15%;
+  height: 1px;
+  background: currentColor;
+}
+.sign-head h1 {
+  font:
+    700 clamp(36px, 4.2vw, 74px) / 1.2 SimSun,
+    "Songti SC",
+    serif;
+  letter-spacing: 0.08em;
+  color: #fff0c8;
+  text-shadow: 2px 3px #423426;
+  margin: 10px 0 18px;
+}
+.sign-chapter {
+  display: inline-block;
+  background: #ead9b2;
+  color: #59452d;
+  box-shadow: 2px 2px #4d3c2b;
+  font:
+    600 clamp(13px, 1.15vw, 18px) / 1.4 SimSun,
+    "Songti SC",
+    serif;
+  letter-spacing: 0.09em;
+  margin: 0;
+  padding: 5px 16px;
+}
+.sign-chapter span {
+  color: #93633d;
+}
+.sign-menu {
+  margin: 12px 6% 0;
+  padding: 12px;
+  background: #344d3d;
+  display: grid;
+  gap: 3px;
+  box-shadow:
+    inset 0 2px #708368,
+    inset 0 -2px #263a2d,
+    3px 4px #4944336b;
+}
+.sign-menu button {
+  position: relative;
+  border: 1px solid transparent;
+  border-radius: 0;
+  color: #f5e8c9;
+  text-align: left;
+  font:
+    600 clamp(17px, 1.55vw, 26px) / 1.35 SimSun,
+    "Songti SC",
+    serif;
+  letter-spacing: 0.08em;
+  background: transparent;
+  padding: 9px 12px 9px 17%;
+}
+.sign-menu button:focus,
+.sign-menu button:hover {
+  outline: 0;
+  border-color: #a59469;
+  background: #435b47;
+}
+.sign-menu button:is(:focus, :hover)::before {
+  content: "";
+  position: absolute;
+  left: 8%;
+  top: calc(50% - 6px);
+  width: 9px;
+  height: 12px;
+  background: #e2b474;
+  clip-path: polygon(
+    0 0,
+    3px 0,
+    3px 2px,
+    6px 2px,
+    6px 4px,
+    9px 4px,
+    9px 8px,
+    6px 8px,
+    6px 10px,
+    3px 10px,
+    3px 12px,
+    0 12px
+  );
+}
+.sign-menu small {
+  padding: 0 0 6px 17%;
+  font-size: 12px;
+  color: #dbd7b9;
+}
+.title-keys {
+  position: absolute;
+  bottom: 3vh;
+  right: 4vw;
+  color: #fff3d9;
+  background: #354939;
+  padding: 6px 10px;
+  border: 2px solid #bda981;
+  font-size: 12px;
+}
+.title-keys kbd:nth-child(2) {
+  margin-left: 9px;
+}
+.summary-return {
+  margin-top: 12px;
+  padding: 8px 14px;
+  border: 1px solid #846c4a;
+  background: #eddfb9;
+}
+@media (max-height: 490px) {
+  main.town-title {
+    overflow-y: auto;
+  }
+  .signpost {
+    margin: 0;
+  }
+  .signpost::before,
+  .signpost::after {
+    height: 100%;
+  }
+  .title-keys {
+    display: none;
+  }
+}

@@ -1,0 +1,408 @@
+.intro {
+  background: #1b2836;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  place-items: center;
+  overflow: auto;
+}
+.intro-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  image-rendering: pixelated;
+  /* 雷雨天：压暗、去饱和，往青灰里沉 */
+  filter: saturate(.55) brightness(.66) hue-rotate(-8deg);
+}
+.intro-shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(rgba(13, 22, 33, .52), rgba(13, 22, 33, .72));
+}
+/* 雾气：几团缓慢漂移的灰雾，带模糊 */
+.intro-fog {
+  position: absolute;
+  inset: -12% -20%;
+  pointer-events: none;
+  background:
+    radial-gradient(42% 30% at 28% 62%, rgba(196, 210, 218, .16), transparent 70%),
+    radial-gradient(50% 36% at 74% 30%, rgba(196, 210, 218, .12), transparent 70%),
+    radial-gradient(36% 26% at 55% 82%, rgba(196, 210, 218, .10), transparent 70%);
+  filter: blur(16px);
+  animation: intro-fog-drift 26s ease-in-out infinite alternate;
+}
+@keyframes intro-fog-drift {
+  from { transform: translateX(-2.5%) translateY(0); }
+  to { transform: translateX(2.5%) translateY(-1.5%); }
+}
+/* 远处闪电：十几秒里极短地亮一下，只提亮度不抢戏 */
+.intro-flash {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: #dfe9f2;
+  opacity: 0;
+  animation: intro-lightning 13s linear infinite;
+}
+@keyframes intro-lightning {
+  0%, 100% { opacity: 0; }
+  3.1% { opacity: 0; }
+  3.4% { opacity: .13; }
+  3.8% { opacity: .02; }
+  4.3% { opacity: .09; }
+  4.8% { opacity: 0; }
+  57% { opacity: 0; }
+  57.3% { opacity: .08; }
+  57.9% { opacity: 0; }
+}
+.intro-rain {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.intro-skip {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 5;
+}
+.intro-stage {
+  position: relative;
+  z-index: 2;
+  width: min(920px, calc(100% - 28px));
+  margin: 48px auto 8px;
+  cursor: pointer;
+  color: #f3e9cf;
+}
+.intro-page {
+  animation: folio-in .2s steps(5, end);
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+}
+.intro-page p {
+  margin: 4px 0;
+  white-space: pre-line;
+  font-size: 20px;
+  line-height: 1.6;
+  text-shadow: 0 1px 2px rgba(5, 10, 15, .9), 0 0 18px rgba(5, 10, 15, .6);
+}
+/* 逐句浮现：自动播放，不靠点击 */
+.intro-line {
+  opacity: 0;
+  animation: intro-ink-in 1.15s ease both;
+}
+@keyframes intro-ink-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+/* 可怕字体：轻微裂痕（位移滤镜）+ 深色重影 */
+.intro-cracked {
+  filter: url(#intro-crack);
+  text-shadow:
+    2px 2px 0 rgba(3, 6, 9, .55),
+    0 0 22px rgba(3, 6, 9, .85),
+    0 2px 3px rgba(3, 6, 9, .9) !important;
+}
+/* 左右分栏版式：左题右文 */
+.intro-layout {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2.2em;
+  width: 100%;
+  min-height: 52vh;
+}
+.intro-layout-center { justify-content: center; }
+.intro-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  flex: 0 0 auto;
+}
+.intro-bigtown {
+  writing-mode: vertical-rl;
+  font-size: clamp(46px, 7.5vw, 68px);
+  letter-spacing: .16em;
+  line-height: 1.25;
+  color: #f9e6bd;
+}
+.intro-clock {
+  font-size: 21px;
+  letter-spacing: .14em;
+  color: #d8b96a;
+}
+.intro-railtext {
+  writing-mode: vertical-rl;
+  font-size: 32px;
+  letter-spacing: .42em;
+  line-height: 1.4;
+  color: #f9e6bd;
+}
+/* 竖版排版：自右向左分栏 */
+.intro-cols {
+  display: flex;
+  flex-direction: row-reverse;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 1.76em;
+  max-height: 58vh;
+}
+.intro-cols p {
+  writing-mode: vertical-rl;
+  letter-spacing: .12em;
+  line-height: 2.05;
+  margin: 0;
+  max-height: 58vh;
+  font-size: 25px;
+}
+.intro-cols-lg p { font-size: 24px; }
+.intro-cols-md p { font-size: 22px; letter-spacing: .1em; }
+.intro-col-big { font-size: 31px !important; }
+.intro-kicker {
+  letter-spacing: .35em;
+  text-indent: .35em;
+  color: #d8b96a;
+  font-size: 19px !important;
+  text-align: center;
+}
+.intro-notice {
+  border: 16px solid transparent;
+  border-image: var(--paper);
+  color: #322e27;
+  padding: 16px 26px 20px;
+  box-sizing: border-box;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  flex: 0 0 auto;
+  position: relative;
+  /* 纸面往里洇的暗影 + 整张告示压在画面上的重影 */
+  box-shadow: inset 0 0 34px rgba(43, 20, 8, .5), 0 12px 36px rgba(0, 0, 0, .55);
+}
+/* 纸上的污渍：一角像水渍，一角像旧血 */
+.intro-notice::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(30% 22% at 84% 10%, rgba(94, 34, 20, .22), transparent 70%),
+    radial-gradient(26% 32% at 6% 90%, rgba(43, 26, 12, .24), transparent 70%),
+    radial-gradient(18% 14% at 46% 96%, rgba(94, 34, 20, .14), transparent 70%);
+  mix-blend-mode: multiply;
+}
+/* 仅「告示」二字用隶书，带裂痕与暗红重影 */
+.intro-lishu {
+  font-family: '隶书', 'LiSu', 'STLiti', 'SimSun', serif;
+  font-weight: normal;
+  font-size: 42px;
+  margin: 2px 0 4px;
+  letter-spacing: .3em;
+  text-indent: .3em;
+  color: #571d16;
+  filter: url(#intro-crack);
+  text-shadow: 1px 1px 0 rgba(30, 8, 4, .55), 0 0 14px rgba(87, 29, 22, .45);
+}
+.intro-cols-notice { max-height: 36vh; gap: 1.6em; }
+.intro-cols-notice p {
+  font-size: 21px;
+  max-height: 36vh;
+  color: #2a140f;
+  text-shadow: 1px 1px 0 rgba(40, 10, 5, .45), 0 0 10px rgba(87, 29, 22, .32) !important;
+}
+.intro-portrait {
+  margin: 0;
+  width: clamp(130px, 24vw, 200px);
+  aspect-ratio: 4 / 5;
+  border: 8px solid transparent;
+  border-image: var(--frame);
+  overflow: hidden;
+  position: relative;
+  flex: 0 0 auto;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, .55);
+}
+/* 照片做旧：褪色发黄 + 细裂纹/褶皱/泛黄渍纹理（aged-texture.png），和定版渲染图同一路数 */
+.intro-portrait img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 22%;
+}
+.intro-portrait::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  box-shadow: inset 0 0 26px rgba(24, 14, 6, .55);
+}
+/* 名牌小像：做旧连纸底已整张烘进图里，这里只留内阴影 */
+.intro-aged {
+  position: relative;
+  display: block;
+  line-height: 0;
+}
+.intro-aged::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  box-shadow: inset 0 0 14px rgba(24, 14, 6, .5);
+}
+.intro-center {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.intro-whisper {
+  min-height: 1.6em;
+  color: #f9e6bd;
+  text-align: center;
+  font-size: 16px !important;
+  opacity: .88;
+}
+.intro-roster {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  width: 100%;
+}
+/* 第五页：页题更大，抽出居中版心，贴到画面左上（红框位） */
+.intro-page[data-step="4"] { animation-name: intro-fade-only; }
+@keyframes intro-fade-only {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.intro-page[data-step="4"] .intro-layout { align-items: flex-start; }
+.intro-page[data-step="4"] .intro-rail {
+  position: absolute;
+  /* 锚点是居中的 920px 版心：换算成距画面左缘约 6% 的位置 */
+  left: calc(460px - 44vw);
+  top: -6px;
+  margin-top: 0;
+}
+.intro-page[data-step="4"] .intro-railtext { font-size: 42px; }
+@media (max-width: 900px) {
+  .intro-page[data-step="4"] .intro-rail { position: static; }
+}
+.intro-card {
+  display: grid !important;
+  justify-items: center;
+  gap: 3px;
+  padding: 10px 8px 12px !important;
+  text-align: center;
+}
+.intro-card img {
+  width: 74px;
+  height: 92px;
+  object-fit: cover;
+  object-position: 50% 20%;
+  border: 6px solid transparent;
+  border-image: var(--frame);
+}
+.intro-card strong { font-weight: normal; font-size: 19px; }
+.intro-card strong small { font-size: 15px; color: #e6d29a; }
+.intro-card span { font-size: 15px; line-height: 1.45; }
+.intro-card[data-picked] { filter: brightness(1.22); }
+/* 第六页竖版词条卡：四张竖纸并排，标题在上，正文竖排 */
+.intro-rulecards {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.intro-rule-v {
+  border: 12px solid transparent;
+  border-image: var(--paper);
+  color: #322e27;
+  padding: 12px 12px 14px;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 12px;
+  box-shadow: inset 0 0 22px rgba(43, 20, 8, .35), 0 10px 26px rgba(0, 0, 0, .45);
+}
+.intro-rule-v h3 {
+  font-weight: normal;
+  font-size: 22px;
+  margin: 0;
+  letter-spacing: .18em;
+  text-indent: .18em;
+  white-space: nowrap;
+}
+.intro-cols-rule { max-height: 42vh; gap: 1.1em; }
+.intro-cols-rule p {
+  font-size: 17px;
+  max-height: 42vh;
+  letter-spacing: .1em;
+  color: #322e27;
+  text-shadow: 1px 1px 0 rgba(40, 10, 5, .35), 0 0 8px rgba(87, 29, 22, .22) !important;
+}
+.intro-next { margin-top: 6px; justify-self: center; }
+.intro-foot {
+  position: relative;
+  z-index: 2;
+  text-align: center;
+  color: #c3d2d8;
+  padding-bottom: 16px;
+  text-shadow: 0 1px 2px rgba(5, 10, 15, .85);
+}
+.intro-foot p { margin: 6px 0 0; font-size: 15px; }
+.intro-dots { display: flex; gap: 8px; justify-content: center; }
+.intro-dots i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #57705f;
+  display: block;
+}
+.intro-dots i[data-on] { background: #e8c87a; }
+@media (max-width: 640px) {
+  .intro-layout { flex-wrap: wrap; justify-content: center; min-height: 0; }
+  .intro-roster { grid-template-columns: repeat(2, 1fr); }
+  .intro-page p { font-size: 18px; }
+  .intro-cols { gap: 1.3em; max-height: 52vh; }
+  .intro-cols p { font-size: 20px; max-height: 52vh; }
+  .intro-cols-lg p { font-size: 21px; }
+  .intro-cols-md p { font-size: 19px; }
+  .intro-rulecards { flex-wrap: wrap; }
+  .intro-col-big { font-size: 26px !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .intro-page, .intro-line, .intro-fog, .intro-flash { animation: none; }
+  .intro-line { opacity: 1; }
+}
+
+
+/* 前导结束时的云层横扫转场：云图与标题屏共用 weatherArt 的 cloudBank */
+.intro-sweep {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  pointer-events: none;
+  overflow: hidden;
+  box-shadow: 40px 0 60px rgba(8, 14, 18, .45), -40px 0 60px rgba(8, 14, 18, .45);
+}
+.intro-sweep canvas { width: 100%; height: 100%; display: block; }
+.intro-sweep-in { animation: intro-sweep-in .64s cubic-bezier(.5, 0, .8, .6) both; }
+.intro-sweep-out { animation: intro-sweep-out .78s cubic-bezier(.2, .4, .3, 1) both; }
+@keyframes intro-sweep-in {
+  from { transform: translateX(-104%); }
+  to { transform: translateX(0); }
+}
+@keyframes intro-sweep-out {
+  from { transform: translateX(0); }
+  to { transform: translateX(104%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .intro-sweep { display: none; }
+}

@@ -1,0 +1,7 @@
+node_modules/
+dist/
+test-results/
+.echo-art/
+.echo-data/
+.env*
+!.env.example

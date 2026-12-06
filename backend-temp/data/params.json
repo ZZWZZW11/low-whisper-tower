@@ -1,0 +1,127 @@
+{
+  "_说明": "全部可调数值集中在这里，来自 v0.8。迭代时只改这个文件和 docs/iteration-log.md 里的记录。每个键旁的 _ref 指向规则书章节。",
+  "player": {
+    "_ref": "3.2",
+    "apPerSlot": 3, "echoStart": 2, "echoMax": 5, "echoPerMorning": 1, "echoOnWitnessAccuse": 1,
+    "dangerStart": 10, "dangerMin": 0, "dangerMax": 100
+  },
+  "danger": {
+    "_ref": "3.2",
+    "perDeath": 6, "perVerdictExtra": 3, "perSlotDivisor": 25,
+    "suspiciousWitnessed": 6, "searchOrForgeFail": 4, "severFail": 8,
+    "clearOrFriendly": -3, "morning": -2
+  },
+  "abilities": {
+    "_ref": "3.4",
+    "echo": { "echoCost": 1, "cooldownDays": 1 },
+    "borrowVoice": { "echoCost": 1, "dangerMin": 20, "cooldownSlots": 1 },
+    "sever": { "echoCost": 3, "dangerMin": 40, "successRate": 0.8, "failSuspicion": 20, "perNight": 1 }
+  },
+  "actionsCost": {
+    "_ref": "3.3",
+    "talk": 1, "observe": 1, "spread": 1, "search": 2, "move": 1, "forge": 2, "listen": 1, "destroy": 1, "eavesdrop": 1, "join": 1
+  },
+  "suspicion": {
+    "_ref": "8.1",
+    "min": 0, "max": 100, "start": 10, "startPlayer": 15,
+    "seen": 8, "seenDirect": 15, "contradiction": 10, "accuseBase": 6, "physical": 20,
+    "clarify": -10, "alibi": -15, "corroborate": 5, "dailyDecay": 3
+  },
+  "thresholds": {
+    "_ref": "8.2",
+    "noticed": 30, "question": 50, "questionHeTie": 40, "accuse": 70, "nightAttack": 85, "searchObject": 50
+  },
+  "evidence": {
+    "_ref": "8.3",
+    "physical": 20, "witness": 12, "hearsay": 5
+  },
+  "exposure": {
+    "_ref": "3.5、2.5",
+    "searchSeen": 6, "eavesdropCaught": 12, "contradiction": 10, "nightWrongPlace": 8, "atScene": 8,
+    "intrusion": 15, "violenceLoc": 5, "blackShadow": 20, "joinCaught": 8, "borrowCaught": 12
+  },
+  "forge": { "_ref": "8.5", "baseRate": 0.7, "perWitness": 0.2, "failSuspicion": 15, "destroyRate": 0.8 },
+  "interrogation": { "_ref": "8.7、7.4", "conflictBonus": 5, "margin": 10, "win": 10, "lose": -10, "draw": 2, "privateMinSuspicion": 60 },
+  "town": {
+    "_ref": "指标 3、5、11.3",
+    "accuseWeight": 2, "panicThresholdShift": 5, "panicThreshold": 60,
+    "riot": { "S": 70, "alive": 4 },
+    "lynch": { "avgSuspicion": 80, "S": 55 },
+    "flee": { "fear": 80, "suspicion": 60 }
+  },
+  "psyche": {
+    "_ref": "5.2、5.4",
+    "decay": { "F": 5, "P": 4, "G": 1, "D": 0 }, "decayFloorRatio": 0.5,
+    "threat": { "F": 10 }, "friendly": { "P": -5 }, "soothe": { "F": -8 },
+    "witnessDeath": { "F": 25, "G": 10 }, "targetedRumor": { "P": 12 }, "accused": { "F": 20, "P": 15 },
+    "kinDeath": { "F": 25, "G": 12, "_note": "规则书 v0.8 为 G+10；第0轮试玩后按用户指示改为 +12，使阿朔第3天内疚能到 F03 门槛" },
+    "flee": 70, "tightLipped": 60, "betray": 70, "confess": 60,
+    "mood": { "F": 50, "G": 50, "D": 60, "P": 60, "suspect": 50, "tieGap": 10 }
+  },
+  "whisper": {
+    "_ref": "6.1–6.5",
+    "maxLen": 14, "minLen": 8, "bubbleSeconds": 4, "maxBubbles": 3,
+    "near": 2, "mid": 5, "listenBase": 0.1, "listenPerSuspicion": 0.5, "listenPerUse": 0.05, "listenCap": 0.6,
+    "caughtSuspicion": 12, "caughtFear": 10, "caughtHeEvidence": 12
+  },
+  "dialogue": {
+    "_ref": "7.1–7.9",
+    "maxRoundsPerTarget": 3, "release": { "trust": 60, "fear": 60, "needTwo": true, "weaknessNeedOne": true },
+    "contradictionSuspicion": 10, "lieCaught": { "trust": -15, "suspicion": 10 },
+    "join": { "maxRounds": 2 }, "eavesdrop": { "base": 0.1, "perStep": 0.05, "range": 3 },
+    "joinRange": 2, "talkRange": 2,
+    "_note2": "stonewallSuspicion：NPC 对玩家怀疑达此值就不接话（敷衍），除非已经交代过。showStance：对话回复是否带「如实/掩饰/敷衍」标签，设 false 则不显示，玩家要自己判断。两项都是试玩反馈后补的。",
+    "stonewallSuspicion": 50, "showStance": true
+  },
+  "rumor": {
+    "_ref": "9.1–9.7",
+    "anonymousCred": 0.6, "borrowedCred": 1.1, "maxHopsPerRumor": 3, "perNpcPerSlot": 1,
+    "ttlDays": 2, "mergeGap": 30, "retellTrust": 40
+  },
+  "assembly": {
+    "_ref": "集会 1–5",
+    "attendChance": 0.9, "attendFearPenalty": 0.3, "attendFearAt": 70, "absentSuspicion": 5,
+    "minPresentRatio": 0.5, "minPresentAbsolute": 3, "maxAccusations": 2,
+    "convictRatio": 0.6, "executeRatio": 0.6, "playerExecuteRatio": 0.8, "maxInterrogations": 2, "mayorWeight": 1.5, "playerWeight": 1,
+    "voteScoreYes": 45, "voteStep": 5,
+    "voteOrder": ["N02", "N03", "N05", "N06", "N01"],
+    "hostOrder": ["N01", "N02", "N05"],
+    "shortHeadcountSuspicion": 3, "mayorAbsentAcquitDrop": -10,
+    "verdictKinFear": 25, "verdictKinGuilt": 10
+  },
+  "night": {
+    "_ref": "夜间 1–5",
+    "attackRate": 0.6, "watchmanPenalty": 0.2, "rateFloor": 0.2,
+    "attackSuspicion": 85, "attackDesire": 70,
+    "witnessWatchman": 0.6, "witnessOther": 0.2,
+    "f03": { "rate": 1.0, "guilt": 60 }
+  },
+  "corruption": {
+    "_ref": "10", "enabled": true, "evidenceWitness": 15, "exposeDanger": 10, "ownWitness": 12, "talkSuspicion": -8,
+    "_note": "以下三项是实现时补的：refuseSuspicion 对玩家怀疑达此值拒绝收买；exposeSuspicion 规则书 10.5 的 70；apCost 收买耗 1 AP",
+    "refuseSuspicion": 50, "exposeSuspicion": 70, "apCost": 1, "methods": ["money", "info", "promise", "deed"]
+  },
+  "board": {
+    "_ref": "9.2、3.4、2.6",
+    "_note": "readerSuspicionToPlayer/ToLender 是实现时补的：借声被识破后，已读过的人对玩家和被借声者的怀疑增量",
+    "apCost": 1, "anonymousCred": 0.6, "borrowedCred": 1.1, "readerSuspicionToPlayer": 6, "readerSuspicionToLender": 4
+  },
+  "input": { "_ref": "实现时补的", "_note": "玩家单次输入文本（对话、酒牌、加入谈话、伪造、作伪证）的字数上限，超过直接拒绝，不扣行动点。规则书 13.7 的「事件文本字数上限」仍待定，与此无关", "maxTextLen": 100 },
+  "echoSpell": { "_ref": "3.4", "retellTrust": 40 },
+  "events": { "_ref": "13.4", "_note": "规则书只列了 3 个名字，其余 5 个与全部效果是占位内容，等策划替换", "enabled": true, "dailyChance": 0.6, "firstDay": 2 },
+  "guide": { "_ref": "18", "lastDay": 2 },
+  "endings": { "_ref": "12", "buyMin": 2, "ledgerToAssembly": true },
+  "memory": {
+    "_ref": "15、17、7.6",
+    "topK": 8, "recencyMax": 5, "recencyStep": 0.5, "relevance": 4, "relevanceCap": 12,
+    "seedBackground": 5, "seedOwnSecret": 9, "seedKnownSecret": 7, "seedBelief": 6
+  },
+  "key": {
+    "_ref": "18 钟的主线",
+    "toMayor": { "fearAll": -10, "shaoFear": 25 },
+    "toShao": { "trust": 30 },
+    "hidden": { "panicPerDay": 2 },
+    "bellFixedFear": 15
+  },
+  "budget": { "_ref": "1.7", "perLocationInteractions": 4, "perLocationModelCalls": 2, "timeoutMs": 8000 }
+}
